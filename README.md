@@ -75,13 +75,12 @@ the same wiring as Pigeon). It is invite-only:
 
 1. A person signs in. Their new account is **pending**; they see a "waiting
    for approval" page.
-2. A superadmin (`SNAPGATE_SUPERADMIN_EMAILS`) approves the account at
-   `/admin/accounts` (snapgate's `/auth/admin/users`).
-3. The superadmin puts the person on a project's **curation team** as a
-   **voter** or a **curator** (the project's Team page, or
+2. A superadmin (`SNAPGATE_SUPERADMIN_EMAILS`) lets them in on the project's
+   **People** page: picking a role (voter or curator) approves the account and
+   puts it on the project's team in one step (or `/admin/accounts`, then
    `cwb hosted admin add-member`).
 
-A superadmin adds a project with the **Add a project** form on the home page
+A superadmin adds a project with the **Add a project** button on `/projects`
 (short name, name, public GitHub repo, branch) or `cwb hosted project add`.
 
 Team members **vote** on review questions (one subject in one review type);
@@ -118,9 +117,10 @@ http public URL, an `OIDC_REDIRECT_URI` outside `CWB_PUBLIC_URL`, a
 
 ### How decisions reach the repository
 
-1. Curators approve decisions on the site. The **Approved** page lists the
-   ones waiting, holds back any whose item changed since (stale), links to
-   the repo's Actions workflow and shows the commit of the current snapshot.
+1. Curators approve decisions on the site. The **Decisions** page lists the
+   ones waiting, holds back any whose item changed since (stale), and (in its
+   "How decisions reach GitHub" fold) links to the repo's Actions workflow
+   and shows the commit of the current snapshot.
    The project's own checks run when the Action applies them.
 2. A GitHub Action in the project repo (ONGA's `.github/workflows/curate.yml`,
    by hand or daily) runs `cwb pull <project>` with a read-only API key from
@@ -135,14 +135,14 @@ http public URL, an `OIDC_REDIRECT_URI` outside `CWB_PUBLIC_URL`, a
    any failure every file goes back. On a laptop it is the same command.
 4. After the pull request is merged, the site's next fetch loads the new
    commit's snapshot and marks each decision it finds there (by `origin.ref`)
-   as applied, with its `DEC-` id and the commit. The Approved page moves it to "Reached the
-   repository".
+   as applied, with its `DEC-` id and the commit. The Decisions page moves it to "Already in
+   the schema".
 
 Setting it up for a project: the repo installs curation-workbench in its
 Action (ONGA clones `https://github.com/databio/curation-workbench`, which is
 public); the repo allows Actions to create pull requests (Settings ->
-Actions -> General); a curator clicks **Make a key for the repository** on the
-Approved page (a `curation:read` key) and stores it as the repo secret
+Actions -> General); a curator clicks **Make a key for the GitHub Action** on the
+Decisions page (a `curation:read` key) and stores it as the repo secret
 `CURATE_API_KEY`. The key belongs to that curator: it stops working if they
 leave the team or revoke it.
 
@@ -177,9 +177,9 @@ Tests: `scripts/test-postgres.sh` runs `tests/hosted/` (every hosted test
 needs a database).
 
 To try a real public repository, register it (`cwb hosted project add`, or the
-form on the home page) and set `CWB_FETCH_SECONDS=60`; to try `cwb pull`, run
-it in a checkout with `CWB_URL=http://127.0.0.1:8134` and a key made on the
-Approved page.
+**Add a project** button on `/projects`) and set `CWB_FETCH_SECONDS=60`; to try
+`cwb pull`, run it in a checkout with `CWB_URL=http://127.0.0.1:8134` and a key
+made on the Decisions page.
 
 **Hosted deploy.** The service runs at https://curate.databio.org on goat (one
 image, one service: the API, which also fetches project snapshots). The image,
@@ -266,9 +266,9 @@ everything project-specific goes through these hooks:
 | `wb.protected_names` | `(ctx, section) -> {name: reason}` | class/enum rename, move, delete |
 | `wb.regen` | `(wb, out_dir)` | `cwb regen`, in-process apply regen |
 | `wb.suggestions` | `(wb) -> {finding id: {object, label, source, score, definition}}` | review UI: `links` answers (bundle `suggestions`) |
-| `wb.browse_url` | `(wb, subject) -> url \| None` (one function, not a list) | review UI: "view in schema site" (bundle `browse`) |
-| `wb.subject_panels` | `(wb) -> {sid: [{title, text?, links?: [{label, href?, sid?}], table?: {columns, rows}}]}` | review UI: subject page (bundle `panels`) |
-| `wb.review_prompts` | `(wb) -> {sid: [{title, text, source, suggested_verdict, suggested_operation, decide_on}]}` | review UI: subject page (bundle `prompts`) |
+| `wb.browse_url` | `(wb, subject) -> url \| None` (one function, not a list) | review UI: "See it on the project site" (bundle `browse`) |
+| `wb.subject_panels` | `(wb) -> {sid: [{title, text?, links?: [{label, href?, sid?}], table?: {columns, rows}}]}` | API only: the subject view (bundle `panels`); the website does not show it |
+| `wb.review_prompts` | `(wb) -> {sid: [{title, text, source, suggested_verdict, suggested_operation, decide_on}]}` | API only: the subject view (bundle `prompts`); the website does not show it |
 
 Signals and findings are computed once per commit, so they may not read
 decisions: a signal's `ctx` has `wb`, `subjects` and `labels`, nothing else.
@@ -294,18 +294,22 @@ npm --prefix frontend run dev        # dev loop: Vite on :5190, proxies to the A
 npm --prefix frontend test           # Vitest
 ```
 
-Menu: **Review** (one table with a row per item and review type, highest
-priority first, with Search, Type and Status filters kept in the URL; a row
-opens its question with one-click answers, which are votes, and its type links
-to that review type's page, which lists every item of the type and has "Approve
-all" for sign-off), **Browse** (the schema's modules by layer, each with the
-classes and value lists it defines, and a search over every item; search and
-Kind filter kept in the URL), **Approved** (curator decisions waiting to reach
-the repository), **More** (History, Findings, Team, and the project's
-`more_links`). A subject page is the browser's page for one item: a trail up
-its container chain, what it holds as a table (a class's fields and its rules
-in plain words, a value list's values, a module's items), every name a link,
-its open suggestions in the queue, and the full decision form.
+Four pages. **Home** says how many questions you have left, has a Start
+button, and lists the topics (one per review type) with what is left in each.
+The **question page** (`/p/<project>/q`) shows one card at a time: the item's
+name, what it is in plain words, its text, "Why we ask", and the ready-made
+answers as buttons. A click is a vote and the next card loads; **Skip** moves
+on, **Something else is wrong** sends a typed note (a vote whose answer is
+`other`), and **See it on the project site** opens the item's browse page.
+`?topic=<track>/<type>` walks one topic, `?sid=<sid>` shows every open
+question about one item (the project site links here), and `?decide=1` walks
+the questions that have votes. Curators see each card's votes and notes and
+settle it (**Decide: X**, **Another decision…**, **Close, no change**); they
+can also turn on **My clicks decide**, so a click is the decision. **Decisions**
+(curators) lists the decisions waiting to go to GitHub (each with Undo, which
+withdraws it and reopens its question) and the ones already in the schema.
+**People** (superadmins) sets each person's role and lets new sign-ups in.
+There is no page for browsing the schema: that is the project's own site.
 
 The browser has no answer logic and names no project: `cwb review` builds
 every item (title, plain-language reasons, choices, ready-made answers) in
@@ -334,7 +338,6 @@ answers:                   # per answers_kind settings
       so: {field: fit, group: Accept,   # shown as a group led by `group`
            rationale: "{label} {phrase} this.",
            options: [{label: Exact fit, value: exact, phrase: is exactly}]}
-more_links: [{label: Gaps, url: "https://example.org/gaps"}]
 tracks: [...]              # as before: tracks, types, rules, answers_kind, fallback
 ```
 

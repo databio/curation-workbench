@@ -74,7 +74,7 @@ def test_review_ui_bodies(scratch):
     st = derive.status(bundle, records)
     rv = derive.review(bundle, st, review.next_id(wb.store))
     idx = views.review_index(rv)
-    assert idx["version"] == 2 and idx["more_links"]
+    assert idx["version"] == 2
     # Who suggested each row: embedding matches (AI) on vocabulary links and
     # duplicates, lint rules (checks) on schema fields, nothing on sign-offs.
     types = {f"{t['id']}/{ty['id']}": ty for t in idx["tracks"] for ty in t["types"]}

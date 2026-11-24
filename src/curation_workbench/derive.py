@@ -189,7 +189,6 @@ def review(bundle, status, decisions_next_id=None):
             "decisions_next_id": decisions_next_id,
             "progress": {"waiting": len(status["queue"]),
                          "percent_settled": overall.get("percent_settled", 0.0)},
-            "more_links": list(data.get("more_links") or []),
             "tracks": tracks}
 
 

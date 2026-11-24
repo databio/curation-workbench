@@ -157,3 +157,19 @@ export function keepVerdict(kind: string, verdicts: Verdicts | null | undefined)
   const found = Object.entries(vs).find(([, v]) => !v.seed_only && !v.operation && /^(keep|no change)/i.test(v.label));
   return found?.[0] ?? null;
 }
+
+/** The newest non-withdrawn decision on the SID (subject, also_affects or created): a new one supersedes it. */
+export function latestFor(sid: string, decisions: Decision[]): Decision | undefined {
+  const touching = decisions.filter((d) => d.status !== 'withdrawn'
+    && (d.subject === sid || (d.also_affects || []).includes(sid) || (d.applied?.created || []).includes(sid)));
+  const key = (id: string) => {
+    const m = /^(.*)-(\d+)$/.exec(id);
+    return m ? [m[1], Number(m[2])] as const : [id, -1] as const;
+  };
+  touching.sort((a, b) => {
+    const [pa, na] = key(a.id);
+    const [pb, nb] = key(b.id);
+    return pa === pb ? na - nb : pa.localeCompare(pb);
+  });
+  return touching[touching.length - 1];
+}

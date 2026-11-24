@@ -72,7 +72,6 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
     subjectIndex: vi.fn(async () => data.index ?? {}),
     subject: vi.fn(async () => data.subject!),
     verdicts: vi.fn(async () => data.verdicts ?? {}),
-    findings: vi.fn(async () => []),
     history: vi.fn(async (): Promise<HistoryRow[]> => []),
     pending: vi.fn(async (): Promise<Pending> => ({ decisions: [], errors: {}, ok: true })),
     decisions: vi.fn(async () => [...decisions]),
@@ -93,6 +92,16 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
       const q = questions.find((x) => x.sid === a.vote.sid && x.review_type === a.vote.review_type);
       if (q) q.mine = null;
     }),
+    note: vi.fn(async (q: { sid: string; reviewType: string; hash: string; text: string }) => {
+      const vote = { id: voteId++, sid: q.sid, review_type: q.reviewType, answer: 'other', comment: q.text } as Vote;
+      const mine = { vote_id: vote.id, answer: 'other', proposal: null, comment: q.text, stale: false };
+      const existing = questions.find((x) => x.sid === q.sid && x.review_type === q.reviewType);
+      if (existing) existing.mine = mine;
+      else questions.push({ sid: q.sid, review_type: q.reviewType, state: 'open', outcome: null, decision_id: null,
+        answers: [], total: 0, stale: 0, first_voter: null, mine });
+      return { kind: 'vote' as const, vote };
+    }),
+    reopen: vi.fn(async () => undefined),
     questions: vi.fn(async () => questions.map((q) => ({ ...q }))),
     votes: vi.fn(async () => data.votes ?? []),
     decide: vi.fn(async (draft: DecisionDraft) => {
@@ -100,7 +109,13 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
       decisions.push(d);
       return d;
     }),
-    resolve: vi.fn(async (_q: ResolveRequest) => null),
+    resolve: vi.fn(async (r: ResolveRequest) => {
+      const q = questions.find((x) => x.sid === r.sid && x.review_type === r.reviewType);
+      const done = { state: 'resolved' as const, outcome: r.outcome, decision_id: r.outcome === 'decision' ? 'H-0099' : null };
+      if (q) Object.assign(q, done);
+      else questions.push({ sid: r.sid, review_type: r.reviewType, answers: [], total: 0, stale: 0, first_voter: null, mine: null, ...done });
+      return null;
+    }),
     withdraw: vi.fn(async () => undefined),
     team: vi.fn(async (): Promise<TeamMember[]> => []),
     setMember: vi.fn(async () => undefined),

@@ -30,11 +30,6 @@ export function useVerdicts() {
   return useResource([b.project.slug, 'verdicts'], () => b.verdicts(), { staleTime: 300_000 });
 }
 
-export function useFindings() {
-  const b = useBackend();
-  return useResource([b.project.slug, 'findings'], () => b.findings());
-}
-
 export function useHistory() {
   const b = useBackend();
   return useResource([b.project.slug, 'history'], () => b.history());

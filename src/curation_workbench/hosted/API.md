@@ -87,7 +87,7 @@ snapshot) followed by the hosted ones. SIDs go in the query string. 503
 - `GET .../{slug}/verdicts` [`verdicts_view`].
 - `GET .../{slug}/findings` [`findings_view`].
 - `GET .../{slug}/history` [`history`]: repo and hosted decisions, newest first.
-- `GET .../{slug}/pending` [`pending_view`]: the Approved page. `{"decisions": [pending hosted record + effects: null], "errors": {}, "ok", "applied": [hosted record], "repository": {"url", "workflow_url", "commit", "commit_url", "branch", "synced_at"}}`. `applied` is the latest 20 hosted decisions that reached the repo (newest first; `applied.repo_id` is the `DEC-` id there, `applied.commit` the commit that brought it); `workflow_url` is `<repo>/actions/workflows/curate.yml` for github.com repos, else null. No `files` key (the site never runs the apply engine).
+- `GET .../{slug}/pending` [`pending_view`]: the Decisions page's waiting list. `{"decisions": [pending hosted record + effects: null], "errors": {}, "ok", "applied": [hosted record], "repository": {"url", "workflow_url", "commit", "commit_url", "branch", "synced_at"}}`. `applied` is the latest 20 hosted decisions that reached the repo (newest first; `applied.repo_id` is the `DEC-` id there, `applied.commit` the commit that brought it); `workflow_url` is `<repo>/actions/workflows/curate.yml` for github.com repos, else null. No `files` key (the site never runs the apply engine).
 
 ## Decisions
 
@@ -108,7 +108,7 @@ A **record** is the `decisions.yaml` record (`id`, `subject`, `also_affects`,
 
 A **question** is one subject in one review type: `(sid, review_type)`, where
 `review_type` is `"<track>/<type>"` or `"subject"`. A `subject` vote is a person's
-suggestion (the "Suggest a change" form): its `answer` is its proposal's verdict,
+suggestion (made through the API; the website has no form for it): its `answer` is its proposal's verdict,
 or the verdict, a dot and a key (`edit_description.3fa9c2b1`), so two different
 changes of one verdict are two answers. "Agree" repeats a suggestion's answer and
 proposal; "Disagree" votes the kind's `keep`.

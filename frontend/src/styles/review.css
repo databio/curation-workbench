@@ -1,258 +1,167 @@
-/* Review UI components. Tokens only: no raw colours, px or rem here. */
+/* The question pages: Home (count, Start, topics), the question card, and the
+   curator's decision form. Every value is a token from tokens.css. */
 
-/* --- state, status and rule chips --- */
-.state-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid rgb(var(--color-border));
-  border-radius: var(--radius-full);
-  background: rgb(var(--color-gray-100));
-  color: rgb(var(--color-muted-strong));
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.state-chip--open,
-.state-chip--stale {
-  background: rgb(var(--color-warning-bg));
-  color: rgb(var(--color-warning));
-}
-
-.state-chip--stale {
-  background: rgb(var(--color-danger-bg));
-  color: rgb(var(--color-danger));
-}
-
-.state-chip--deferred {
-  background: rgb(var(--color-accent-bg));
-  color: rgb(var(--color-accent-text));
-}
-
-.state-chip--settled,
-.state-chip--applied {
-  background: rgb(var(--color-success-bg));
-  color: rgb(var(--color-success));
-}
-
-.state-chip--applied {
-  font-weight: var(--font-weight-semibold);
-}
-
-.state-chip--unknown {
-  color: rgb(var(--color-faint));
-}
-
-.status-badge--pending {
-  background: rgb(var(--color-warning-bg));
-  color: rgb(var(--color-warning));
-}
-
-.status-badge--applied {
-  background: rgb(var(--color-success-bg));
-  color: rgb(var(--color-success));
-}
-
-.status-badge--withdrawn {
-  background: rgb(var(--color-gray-100));
-  color: rgb(var(--color-faint));
-}
-
-/* A finding's severity as a dot (the rule id lives in the tooltip). */
-.sev-dot {
-  display: inline-block;
-  flex: none;
-  width: var(--dot-size);
-  height: var(--dot-size);
-  margin-top: var(--dot-offset);
-  border-radius: var(--radius-full);
-  background: rgb(var(--color-faint));
-}
-
-.sev-dot--error {
-  background: rgb(var(--color-danger));
-}
-
-.sev-dot--warn {
-  background: rgb(var(--color-warning));
-}
-
-/* The breadcrumb line above a page title: `Review › Vocabulary`. */
-.crumbs {
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-sm);
-}
-
-/* The review queue's table and side panel are in review-queue.css. */
-
-/* An operation as `field: value` pairs. */
-.op-list {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-}
-
-.op-list__pair {
-  overflow-wrap: anywhere;
-}
-
-/* `block`: on its own line under the decision's name (this sheet loads after
-   the utilities, so `.block` alone loses to `inline-flex` above). */
-.op-list.block {
-  display: flex;
-}
-
-/* --- review type page --- */
-.review-group {
+/* --- home --- */
+.home__start {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding-bottom: var(--space-4);
 }
 
-.review-group__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+.home__count {
+  font-size: var(--font-size-xl);
 }
 
-.more-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.btn--lg {
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--font-size-lg);
+}
+
+.topic-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Review rows: plain lines with a rule between them, no boxes. */
-.review-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lazy-list__sentinel {
-  list-style: none;
-  text-align: center;
-}
-
-/* --- one review row --- */
-.review-item {
-  padding: var(--space-3) 0;
-  border-top: var(--border-width) solid rgb(var(--color-border));
-}
-
-.review-item--done {
-  opacity: 0.65;
-}
-
-.review-item__head {
+.topic-list__row {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid rgb(var(--color-border));
 }
 
-.review-item__title {
-  color: rgb(var(--color-text));
-  font-weight: var(--font-weight-semibold);
-}
-
-.review-item__where,
-.review-item__browse {
-  margin-left: var(--space-2);
+.topic-list__question {
+  display: block;
   color: rgb(var(--color-muted));
-  font-size: var(--font-size-xs);
-}
-
-/* No top/bottom padding: the line keeps its height when the vote appears. */
-.review-item__done {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  background: rgb(var(--color-success-bg));
-  color: rgb(var(--color-success));
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.review-item__done .link-button {
-  color: inherit;
-}
-
-.review-item__desc {
-  margin: var(--space-1) 0 0;
-  color: rgb(var(--color-muted-strong));
-  font-size: var(--font-size-sm);
-  white-space: pre-line;
-}
-
-.review-item__reasons {
-  margin: var(--space-2) 0 0;
-  padding-left: var(--space-5);
-  color: rgb(var(--color-warning));
   font-size: var(--font-size-sm);
 }
 
-.review-item__stale {
-  margin: var(--space-2) 0 0;
-  color: rgb(var(--color-danger));
+.topic-list__left {
+  flex: none;
+  color: rgb(var(--color-muted));
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
-.review-item__choice {
+/* --- question page --- */
+.question-page {
+  max-width: var(--question-max-width);
+}
+
+.question-page__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.question-page__title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  line-height: 1.25;
+}
+
+.question-page__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-2);
 }
 
-.review-item__choice--stacked {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-/* The muted word before a choice's text: "Suggested", "Existing link". */
-.review-item__lead {
-  margin-right: var(--space-2);
-  color: rgb(var(--color-muted));
-}
-
-.review-item__buttons {
-  display: flex;
-  flex-wrap: wrap;
+.question-page__toggle {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font-size: var(--font-size-sm);
 }
 
-/* A run of buttons that share one lead word: `Accept: [Exact fit] [Close enough]`. */
-.btn-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
+.question-page__saved {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: rgb(var(--color-success-bg));
+  color: rgb(var(--color-success));
+  font-size: var(--font-size-sm);
 }
 
-.btn-group__lead {
-  margin-right: var(--space-1);
+.question-page__end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: var(--border-width) solid rgb(var(--color-border));
+  border-radius: var(--radius-lg);
+}
+
+/* --- the question card --- */
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: var(--border-width) solid rgb(var(--color-border));
+  border-radius: var(--radius-lg);
+  background: rgb(var(--color-surface));
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.question__ask {
+  margin: 0;
+  color: rgb(var(--color-muted-strong));
+  font-weight: var(--font-weight-semibold);
+}
+
+.question__name {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  overflow-wrap: anywhere;
+}
+
+.question__what {
+  margin: calc(var(--space-2) * -1) 0 0;
   color: rgb(var(--color-muted));
   font-size: var(--font-size-sm);
 }
 
-/* The quiet text controls on a row's button line ("Add a note", "Other choices"). */
-.review-item__quiet {
-  margin-left: var(--space-2);
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-xs);
+.question__desc {
+  margin: 0;
+  white-space: pre-line;
 }
 
-.review-item__detail {
+.question__why {
+  margin: 0;
+  color: rgb(var(--color-warning));
+  font-size: var(--font-size-sm);
+}
+
+.question__why-lead {
+  font-weight: var(--font-weight-semibold);
+}
+
+.question__status {
+  margin: 0;
+  color: rgb(var(--color-success));
+  font-size: var(--font-size-sm);
+}
+
+.question__choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid rgb(var(--color-border));
+}
+
+.question__lead {
+  margin-right: var(--space-2);
+  color: rgb(var(--color-muted));
+}
+
+.question__detail {
   display: -webkit-box;
   margin-top: var(--space-1);
   overflow: hidden;
@@ -260,55 +169,57 @@
   -webkit-line-clamp: var(--clamp-lines);
   line-clamp: var(--clamp-lines);
   color: rgb(var(--color-muted));
-  font-size: var(--font-size-xs);
-}
-
-.review-item__editor {
-  display: block;
-  width: 100%;
-  max-width: none;
-  margin-top: var(--space-3);
-  box-sizing: border-box;
   font-size: var(--font-size-sm);
 }
 
-.review-item__actions {
+.question__buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }
 
-/* "Note: <the note>" on one line, cut short with an ellipsis. */
-.review-item__note {
-  max-width: var(--note-max-width);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.question__row {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid rgb(var(--color-border));
 }
 
-/* "Voting…", or why a vote failed: on the button line, so nothing moves. */
-.review-item__msg {
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-xs);
+.question__editor {
+  display: block;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 
-/* --- hosted tally: at the right end of the row's button line --- */
-.tally {
-  display: inline-flex;
+.question__foot {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-left: auto;
+  gap: var(--space-2) var(--space-4);
   font-size: var(--font-size-sm);
 }
 
-.tally__answer--mine {
-  font-weight: var(--font-weight-semibold);
+.question__site {
+  margin-left: auto;
 }
 
-.tally__count {
+.question__msg {
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-sm);
+}
+
+/* Curators: the votes so far and the buttons that settle the question. */
+.question__votes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgb(var(--color-surface-alt));
+  font-size: var(--font-size-sm);
+}
+
+.question__count {
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
   background: rgb(var(--color-gray-100));
@@ -316,52 +227,26 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* --- subject page --- */
-
-/* On a phone: "Suggest a change" first, then the content, then the
-   suggested actions. Wide: the content on the left, the two asides
-   stacked on the right. */
-.subject-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+.question__notes {
+  margin: 0;
+  padding-left: var(--space-5);
 }
 
-@media (min-width: 1024px) {
-  .subject-grid {
-    grid-template-columns: minmax(0, 1fr) var(--side-column-width);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-  }
-
-  .subject-grid__main {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-
-  .subject-grid__suggest {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .subject-grid__actions {
-    grid-column: 2;
-    grid-row: 2;
-  }
+/* A run of answer buttons that share a lead word ("Accept:"). */
+.btn-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-/* The item's description in its header: a few lines (the rest opens in a dialog). */
-.subject-description {
-  display: -webkit-box;
-  max-width: var(--prose-max-width);
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--description-lines);
-  line-clamp: var(--description-lines);
+.btn-group__lead {
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-sm);
 }
 
-/* A description in a table cell: cut to a few lines, the whole text in its tooltip. */
-.clamp-text {
+/* Long text cut to a few lines; the whole text is in its tooltip. */
+.clamp {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -369,173 +254,23 @@
   line-clamp: var(--clamp-lines);
 }
 
-/* What an item holds (ItemContents.tsx): top-aligned rows. */
-.contents-table td,
-.contents-table th {
-  vertical-align: top;
+/* The account menu's role badge: the nav already shows what you can do. */
+.nav .sg-role-badge--compact {
+  display: none;
 }
 
-/* A class's fields: set column widths, so a long description wraps under
-   its name instead of widening the table; long names break. On a phone the
-   table keeps a minimum width and scrolls sideways in its wrapper. */
-.contents-table--fields {
-  min-width: var(--fields-table-min-width);
-  table-layout: fixed;
-}
-
-.contents-table--fields code {
-  overflow-wrap: anywhere;
-}
-
-.contents-table__range {
-  width: 28%;
-}
-
-.contents-table__need {
-  width: 18%;
-}
-
-/* "From File, which this class builds on": a heading row in the fields table. */
-.contents-table__group th {
-  padding-top: var(--space-4);
-  color: rgb(var(--color-muted));
+/* --- a closed fold (Decisions: how decisions reach GitHub) --- */
+.fold > summary {
+  color: rgb(var(--color-muted-strong));
   font-weight: var(--font-weight-medium);
+  cursor: pointer;
 }
 
-/* A field's settings: a label column, then the value. */
-.contents-table--rows th {
-  width: 1%;
-  white-space: nowrap;
+.fold[open] > summary {
+  margin-bottom: var(--space-3);
 }
 
-.rule-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: var(--space-6);
-}
-
-/* Data that has no words: one line that wraps. */
-.code-inline {
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  overflow-wrap: anywhere;
-}
-
-/* A raw nested value under All fields: wraps, and scrolls past a set height. */
-.code-block--wrap {
-  max-height: var(--raw-max-height);
-  overflow-y: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.open-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* --- browse page (pages/Browse.tsx) --- */
-
-/* Module names and counts take only the width they need; the lists of
-   classes and value lists wrap. */
-.browse-modules__fit {
-  width: 1%;
-  white-space: nowrap;
-}
-
-/* "Layer 2  5 modules": a heading row before each layer's modules. */
-.browse-modules__layer th {
-  padding-top: var(--space-6);
-  color: rgb(var(--color-text));
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
-/* The item and its container share what is left; a long one ends in "…". */
-.browse-results__item {
-  width: 50%;
-  max-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.payload {
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-
-.payload__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
-  gap: var(--space-4);
-  padding: var(--space-2) 0;
-  border-top: var(--border-width) solid rgb(var(--color-border));
-  overflow-wrap: anywhere;
-}
-
-.payload__row:first-child {
-  border-top: 0;
-}
-
-.payload__row dd {
-  margin: 0;
-}
-
-.finding-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--font-size-sm);
-}
-
-.finding-list > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
-/* Suggested actions: plain items with a rule between them. */
-.prompt-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.prompt + .prompt {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid rgb(var(--color-border));
-}
-
-/* --- decision control --- */
-.decision-control {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
-}
-
-.decision-control__latest {
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-xs);
-}
-
-.decision-control__rationale {
-  display: block;
-  overflow: hidden;
-  font-style: italic;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The decision form, in its dialog. */
+/* --- the curator's "Another decision" form --- */
 .decision-control__form {
   display: flex;
   flex-direction: column;
@@ -557,13 +292,10 @@
   font-size: var(--font-size-xs);
 }
 
-/* A field is a column, so the forms sheet's flex basis would set the box's
-   height: each box keeps its own height instead. */
 .decision-control__fields .decision-control__field > .form__input {
   flex: none;
 }
 
-/* Text (a new description, a name, a list) takes the form's whole width. */
 .decision-control__field--wide {
   flex: 1 1 100%;
 }
@@ -572,7 +304,7 @@
   max-width: none;
 }
 
-/* --- approved page --- */
+/* The repository key, shown once. */
 .apply-log {
   max-height: var(--apply-log-height);
   margin: 0;
@@ -583,15 +315,4 @@
   color: rgb(var(--color-background));
   font-size: var(--font-size-xs);
   white-space: pre-wrap;
-}
-
-/* --- history --- */
-.op-code {
-  max-width: var(--op-code-max-width);
-}
-
-.more-list > li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }

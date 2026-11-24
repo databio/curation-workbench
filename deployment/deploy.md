@@ -63,9 +63,9 @@ docker exec -it "$cid" sh -c 'set -a && . /run/secrets/curate_env && set +a && c
 ## First admin and accounts
 
 Nathan is the superadmin through `SNAPGATE_SUPERADMIN_EMAILS`. New sign-ups are
-pending; approve them at `/admin/accounts` (snapgate's user admin), then add
-them to a project's team (the project's Team page, or `cwb hosted admin
-add-member`).
+pending; let them in on a project's People page (picking a role approves the
+account and adds it to the team), or approve them at `/admin/accounts` and use
+`cwb hosted admin add-member`.
 
 ## Registering a project
 
@@ -85,7 +85,7 @@ cwb hosted project sync onga   # fetch now instead of waiting for the next check
 The service holds no git credential. Each project repo pulls approved
 decisions itself: a GitHub Action in the repo (ONGA's
 `.github/workflows/curate.yml`) runs `cwb pull` with a read-only curate API key
-(repo secret `CURATE_API_KEY`, made by a curator on the project's Approved page)
+(repo secret `CURATE_API_KEY`, made by a curator on the project's Decisions page)
 and opens a pull request with GitHub's own token. After the merge, the site's
 next fetch loads the new snapshot and marks those decisions applied. Nothing
 to deploy for this on goat.

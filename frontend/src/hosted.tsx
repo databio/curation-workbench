@@ -1,4 +1,4 @@
-// Hosted mode's routes: snapgate sign-in, the project picker, accounts, and
+// Hosted mode's routes: snapgate sign-in, the project list, accounts, and
 // /p/:project behind sign-in with a Backend loaded per project.
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, useParams, type RouteObject } from 'react-router';
@@ -60,7 +60,8 @@ function ProjectScope() {
 export const hostedRoutes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   { path: '/pending-approval', element: <PendingApproval approvedRedirect="/" loginRedirect="/login" /> },
-  { path: '/', element: <Authed><Layout><Projects /></Layout></Authed> },
+  { path: '/', element: <Authed><Layout><Projects openOnlyOne /></Layout></Authed> },
+  { path: '/projects', element: <Authed><Layout><Projects /></Layout></Authed> },
   { path: '/admin/accounts', element: <Authed><Layout><Accounts /></Layout></Authed> },
   { path: '/p/:project', element: <Authed><ProjectScope /></Authed>, children: projectChildren },
   { path: '*', element: <Layout><NotFound /></Layout> },

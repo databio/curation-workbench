@@ -2,14 +2,14 @@
 
 `review_types.yaml` version 2 (see ONGA's curation/review_types.yaml) declares
 tracks (by subject kind) and, inside each, types (by finding rule), plus the
-project's display `title`, plain-language `reasons` per finding rule, per
-`answers_kind` settings (`answers`) and extra menu links (`more_links`).
+project's display `title`, plain-language `reasons` per finding rule and per
+`answers_kind` settings (`answers`).
 `derive.review(bundle, status, decisions_next_id)` sorts every queue item into
 them and builds each item's answers (answers.py); `build(wb)` is the
 command-line wrapper over snapshot + derive. review.json (version 2):
 
   {_generated_by, version: 2, title, schema_fingerprint, decisions_next_id,
-   progress: {waiting, percent_settled}, more_links: [{label, url}],
+   progress: {waiting, percent_settled},
    tracks: [{id, title, blurb, kinds, total,
      types: [{id, title, question, help, answers_kind, count,
               items: [item (answers.py)]}]}]}
@@ -24,7 +24,7 @@ import yaml
 
 GENERATED_BY = "cwb review; do not edit"
 VALID_KEYS = {"id", "title", "question", "help", "rules", "answers_kind", "fallback"}
-TOP_KEYS = {"version", "title", "tracks", "reasons", "answers", "more_links"}
+TOP_KEYS = {"version", "title", "tracks", "reasons", "answers"}
 REASON_KEYS = {"pattern", "text", "else", "hide", "hide_if"}
 ANSWERS_KINDS = {"signoff", "links", "definitions", "duplicates", "structure", "keep-or-cut", "fields"}
 
@@ -44,8 +44,8 @@ def load(wb):
 def validate(data, name="review_types.yaml"):
     if data.get("version") != 2:
         raise ReviewTypesError(
-            f"{name} must say `version: 2` (version 2 adds `title`, `reasons`, `answers` "
-            "and `more_links`; see the README)")
+            f"{name} must say `version: 2` (version 2 adds `title`, `reasons` and `answers`; "
+            "see the README)")
     extra = set(data) - TOP_KEYS
     if extra:
         raise ReviewTypesError(f"{name}: unknown top-level keys {sorted(extra)}")
@@ -53,9 +53,6 @@ def validate(data, name="review_types.yaml"):
         bad = set(r or {}) - REASON_KEYS
         if bad:
             raise ReviewTypesError(f"{name}: reason {rule}: unknown keys {sorted(bad)}")
-    for link in data.get("more_links") or []:
-        if not isinstance(link, dict) or set(link) != {"label", "url"}:
-            raise ReviewTypesError(f"{name}: each more_links entry needs exactly label and url")
     seen_kinds = set()
     for t in data.get("tracks") or []:
         for k in t.get("kinds") or []:

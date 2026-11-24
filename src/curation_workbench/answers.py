@@ -240,10 +240,9 @@ def links(sid, found, payload, ctx):
         detail = f"{source.upper()} · {float(s.get('score') or 0):.0%} similar"
         if s.get("definition"):
             detail += f" · {s['definition']}"
-        choices.append(choice(f"{label} ({obj})", [
-            *accept,
-            action("Reject", "reject_mapping", f"{label} is not a match.", operation=op,
-                   evidence=f["id"], tone="danger")], lead="Suggested", detail=detail))
+        # No per-suggestion Reject: a person has one answer per question, so
+        # picking another suggestion, or the row's "No match", already says it.
+        choices.append(choice(f"{label} ({obj})", accept, lead="Suggested", detail=detail))
     unrev = _first(found, "unreviewed-mapping")
     m = unrev and UNREVIEWED_RE.search(unrev["message"])
     if m:

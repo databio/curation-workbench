@@ -86,7 +86,7 @@ def test_grade_group_and_choice_leads():
         [("Suggested", "thing (SO:1)", "SO · 61% similar · A thing.")]
     acts = choices[0]["actions"]
     assert [(a["label"], a["group"], a["tone"]) for a in acts] == \
-        [("Exact fit", "Accept", "primary"), ("Broader", "Accept", "neutral"), ("Reject", None, "danger")]
+        [("Exact fit", "Accept", "primary"), ("Broader", "Accept", "neutral")]
     assert acts[0]["operation"]["fit"] == "exact"
     assert actions[0]["label"] == "No match" and actions[0]["group"] is None
 

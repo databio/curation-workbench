@@ -9,7 +9,6 @@ import type {
   ApprovedUser,
   Decision,
   DecisionDraft,
-  Finding,
   HistoryRow,
   Pending,
   Question,
@@ -102,6 +101,9 @@ export function createHostedClient(fetchImpl: FetchImpl = (...a) => fetch(...a))
   return { request };
 }
 
+/** The answer of a "Something else is wrong" vote: a note, no proposal. */
+export const OTHER_ANSWER = 'other';
+
 export function canFor(me: Me, slug: string): Can {
   const role = me.memberships[slug];
   const superadmin = me.site_role === 'superadmin';
@@ -136,7 +138,6 @@ export function createHostedBackend(me: Me, project: HostedProject, fetchImpl?: 
     subjectIndex: () => get<SubjectIndex>('subject_index'),
     subject: (sid) => get<SubjectView>(`subject${q({ sid })}`),
     verdicts: () => get<Verdicts>('verdicts'),
-    findings: async () => (await get<{ findings: Finding[] }>('findings')).findings,
     history: async () => (await get<{ history: HistoryRow[] }>('history')).history,
     pending: () => get<Pending>('pending'),
     decisions: async () => (await get<{ decisions: Decision[] }>('decisions')).decisions,
@@ -157,6 +158,15 @@ export function createHostedBackend(me: Me, project: HostedProject, fetchImpl?: 
       if (comment) body.comment = comment;
       const out = await request<{ vote: Vote }>('PUT', `${base}/votes`, body);
       return { kind: 'vote', vote: out.vote };
+    },
+    note: async ({ sid, reviewType, hash, text }) => {
+      const out = await request<{ vote: Vote }>('PUT', `${base}/votes`, {
+        sid, review_type: reviewType, answer: OTHER_ANSWER, subject_hash: hash, comment: text,
+      });
+      return { kind: 'vote', vote: out.vote };
+    },
+    reopen: async (sid, reviewType) => {
+      await request('POST', `${base}/questions/reopen`, { sid, review_type: reviewType });
     },
     undo: async (a) => {
       await request<void>('DELETE', `${base}/votes${q({ sid: a.vote.sid, review_type: a.vote.review_type })}`);

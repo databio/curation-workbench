@@ -47,7 +47,6 @@ describe('hosted backend', () => {
       [`GET ${BASE}/subject_index`]: { body: { 'term:A': {} } },
       [`GET ${BASE}/subject?sid=term%3AA%2Fx`]: { body: { subject: {} } },
       [`GET ${BASE}/verdicts`]: { body: { term: {} } },
-      [`GET ${BASE}/findings`]: { body: { findings: [{ id: 'f' }] } },
       [`GET ${BASE}/history`]: { body: { history: [{ id: 'H-0001' }] } },
       [`GET ${BASE}/pending`]: { body: { decisions: [] } },
       [`GET ${BASE}/decisions`]: { body: { version: 1, next_id: 'H-0002', decisions: [{ id: 'H-0001' }], token: 't' } },
@@ -61,7 +60,6 @@ describe('hosted backend', () => {
     expect(await backend.subjectIndex()).toEqual({ 'term:A': {} });
     expect(await backend.subject('term:A/x')).toEqual({ subject: {} });
     expect(await backend.verdicts()).toEqual({ term: {} });
-    expect(await backend.findings()).toEqual([{ id: 'f' }]);
     expect(await backend.history()).toEqual([{ id: 'H-0001' }]);
     expect(await backend.pending()).toEqual({ decisions: [] });
     expect(await backend.decisions()).toEqual([{ id: 'H-0001' }]);
@@ -70,6 +68,12 @@ describe('hosted backend', () => {
     expect(await backend.team!()).toEqual([{ user_id: 2 }]);
     expect(await backend.approvedUsers!()).toEqual([{ id: 2 }]);
     expect(calls.every((c) => c.method === 'GET' && c.headers.get('Authorization') === 'Bearer tok' && c.body === undefined)).toBe(true);
+  });
+
+  it('note: PUT votes with answer "other", the note as comment, and no proposal', async () => {
+    const { backend, calls } = setup({ [`PUT ${BASE}/votes`]: { body: { vote: { id: 6, sid: 'term:A' } } } });
+    await backend.note({ sid: 'term:A', reviewType: 'vocabulary/links', hash: 'h', text: 'Wrong list.' });
+    expect(calls[0].body).toEqual({ sid: 'term:A', review_type: 'vocabulary/links', answer: 'other', subject_hash: 'h', comment: 'Wrong list.' });
   });
 
   it('answer: PUT votes with the action answer key, the item hash and the proposal', async () => {

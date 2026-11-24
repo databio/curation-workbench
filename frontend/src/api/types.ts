@@ -81,18 +81,12 @@ export interface TrackMeta {
   total: number;
 }
 
-export interface MoreLink {
-  label: string;
-  url: string;
-}
-
 export interface ReviewIndex {
   version: number;
   title: string;
   schema_fingerprint: string;
   decisions_next_id: string | null;
   progress: { waiting: number; percent_settled: number };
-  more_links: MoreLink[];
   tracks: (TrackMeta & { types: ReviewTypeMeta[] })[];
 }
 

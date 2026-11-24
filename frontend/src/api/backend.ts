@@ -7,7 +7,6 @@ import type {
   ApprovedUser,
   Decision,
   DecisionDraft,
-  Finding,
   HistoryRow,
   Pending,
   Question,
@@ -56,7 +55,6 @@ export interface Backend {
   subjectIndex(): Promise<SubjectIndex>;
   subject(sid: string): Promise<SubjectView>;
   verdicts(): Promise<Verdicts>;
-  findings(): Promise<Finding[]>;
   history(): Promise<HistoryRow[]>;
   pending(): Promise<Pending>;
   /** The live decision store, for done-state. */
@@ -65,6 +63,10 @@ export interface Backend {
   answer(q: AnswerQuestion, draft: DecisionDraft): Promise<Answer>;
   /** Retract the vote. */
   undo(answer: Answer): Promise<void>;
+  /** "Something else is wrong": a vote whose answer is `other`, with the person's note and no proposal. */
+  note(q: { sid: string; reviewType: string; hash: string; text: string }): Promise<Answer>;
+  /** Reopen a resolved question (its decision must be withdrawn first). */
+  reopen(sid: string, reviewType: string): Promise<void>;
   questions(reviewType?: string, sid?: string): Promise<Question[]>;
   votes(sid: string, reviewType: string): Promise<Vote[]>;
   /** A direct decision (can.decide). */
