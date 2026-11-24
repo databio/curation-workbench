@@ -64,7 +64,7 @@ export function useChanged(): () => void {
   const b = useBackend();
   const invalidate = useInvalidateResources();
   return useCallback(() => {
-    for (const name of ['decisions', 'questions', 'subject', 'subject_index', 'pending', 'history']) {
+    for (const name of ['decisions', 'questions', 'votes', 'subject', 'subject_index', 'pending', 'history']) {
       invalidate([b.project.slug, name]);
     }
     notifyDecision();

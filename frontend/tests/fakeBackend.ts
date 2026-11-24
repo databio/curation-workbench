@@ -2,7 +2,7 @@
 // vi.fn so tests can assert what was sent. A vote updates the question list
 // (`mine`), as the server would.
 import { vi } from 'vitest';
-import type { Backend, Can } from '../src/api/backend';
+import type { Backend, Can, ResolveRequest } from '../src/api/backend';
 import type {
   Action, ApprovedUser, Decision, DecisionDraft, HistoryRow, Item, Pending, Question, ReviewIndex, ReviewTypePage,
   SubjectIndex, SubjectView, TeamMember, Verdicts, Vote,
@@ -48,6 +48,8 @@ export function decision(over: Partial<Decision> = {}): Decision {
 export interface FakeData {
   review?: ReviewIndex;
   page?: ReviewTypePage;
+  /** Review type pages by `"<track>/<type>"`; any other type gets `page`. */
+  pages?: Record<string, ReviewTypePage>;
   index?: SubjectIndex;
   subject?: SubjectView;
   verdicts?: Verdicts;
@@ -66,7 +68,7 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
     me: { name: 'Tester', role: can.decide ? 'curator' : 'voter' },
     can,
     review: vi.fn(async () => data.review!),
-    reviewType: vi.fn(async () => data.page!),
+    reviewType: vi.fn(async (track: string, type: string) => data.pages?.[`${track}/${type}`] ?? data.page!),
     subjectIndex: vi.fn(async () => data.index ?? {}),
     subject: vi.fn(async () => data.subject!),
     verdicts: vi.fn(async () => data.verdicts ?? {}),
@@ -80,8 +82,10 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
       const existing = questions.find((x) => x.sid === q.sid && x.review_type === q.reviewType);
       if (existing) existing.mine = mine;
       else {
+        // A person's suggestion (on `subject`) counts its first vote, so it gets a queue row.
+        const person = q.reviewType === 'subject';
         questions.push({ sid: q.sid, review_type: q.reviewType, state: 'open', outcome: null, decision_id: null,
-          answers: [], total: 0, stale: 0, mine });
+          answers: [], total: person ? 1 : 0, stale: 0, first_voter: person ? { id: 1, name: 'Tester' } : null, mine });
       }
       return { kind: 'vote' as const, vote };
     }),
@@ -96,7 +100,7 @@ export function fakeBackend(can: Can = CURATOR, data: FakeData = {}) {
       decisions.push(d);
       return d;
     }),
-    resolve: vi.fn(async () => null),
+    resolve: vi.fn(async (_q: ResolveRequest) => null),
     withdraw: vi.fn(async () => undefined),
     team: vi.fn(async (): Promise<TeamMember[]> => []),
     setMember: vi.fn(async () => undefined),

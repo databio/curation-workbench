@@ -80,10 +80,10 @@ Each body is the `curation_workbench.views` function in brackets, from the proje
 snapshot) followed by the hosted ones. SIDs go in the query string. 503
 `not_synced` before the first snapshot.
 
-- `GET .../{slug}/review` [`review_index`]: review.json without items; each type keeps `sids`.
+- `GET .../{slug}/review` [`review_index`]: review.json without items; each type keeps `sids` and adds `sources`, `{sid: "ai"|"check"|"none"}` (who suggested the row, from its findings: `views.suggested_by`).
 - `GET .../{slug}/review/{track}/{type}` [`review_type_page`]: `{track, type, title, decisions_next_id, items}`; `decisions_next_id` is `H-NNNN`.
 - `GET .../{slug}/subject_index` [`subject_index`].
-- `GET .../{slug}/subject?sid=` [`subject_view`]: plus `"votes": [Vote]` (current votes on this subject, every review type).
+- `GET .../{slug}/subject?sid=` [`subject_view`]: plus `"votes": [Vote]` (current votes on this subject, every review type). `linked` is `{sid: record}` (`views.linked`), the registry records the page lists in its tables: a module's, enum's or subset's members; a class's ancestors and every field it or an ancestor lists; a field's ranges; and the fields that point at the subject (`referenced_by`).
 - `GET .../{slug}/verdicts` [`verdicts_view`].
 - `GET .../{slug}/findings` [`findings_view`].
 - `GET .../{slug}/history` [`history`]: repo and hosted decisions, newest first.
@@ -107,12 +107,16 @@ A **record** is the `decisions.yaml` record (`id`, `subject`, `also_affects`,
 ## Votes and questions
 
 A **question** is one subject in one review type: `(sid, review_type)`, where
-`review_type` is `"<track>/<type>"` or `"subject"` (a vote from a subject page,
-whose `answer` must equal its proposal's verdict).
+`review_type` is `"<track>/<type>"` or `"subject"`. A `subject` vote is a person's
+suggestion (the "Suggest a change" form): its `answer` is its proposal's verdict,
+or the verdict, a dot and a key (`edit_description.3fa9c2b1`), so two different
+changes of one verdict are two answers. "Agree" repeats a suggestion's answer and
+proposal; "Disagree" votes the kind's `keep`.
 
 `Vote = {"id", "sid", "review_type", "answer", "proposal", "comment", "user": {"id", "name"}, "subject_hash", "stale", "stale_reason", "rev", "created_at", "updated_at", "former_member"}`
 
-`Question = {"sid", "review_type", "state": "open"|"resolved", "outcome": "decision"|"no_action"|null, "decision_id": "H-NNNN"|null, "answers": [{"answer", "count", "stale", "vote_ids", "proposal"}], "total", "stale", "mine": {"vote_id", "answer", "proposal", "comment", "stale"}|null}`.
+`Question = {"sid", "review_type", "state": "open"|"resolved", "outcome": "decision"|"no_action"|null, "decision_id": "H-NNNN"|null, "answers": [{"answer", "count", "stale", "vote_ids", "proposal"}], "total", "stale", "first_voter": {"id", "name"}|null, "mine": {"vote_id", "answer", "proposal", "comment", "stale"}|null}`.
+`first_voter` cast the question's oldest vote (on a `subject` question: who first suggested a change; null with no votes).
 `count`, `total` and `vote_ids` cover counted votes only: not stale (a vote is
 marked stale when a newer snapshot changed its subject; voting again clears it)
 and not from a former team member. `stale` counts stale votes. `proposal` is

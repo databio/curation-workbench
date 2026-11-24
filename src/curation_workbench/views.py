@@ -9,6 +9,7 @@ directly. `records` is the decision list: `derive.merge_decisions(repo, hosted)`
   review_type_page(review, track, type)        GET /api/review/<track>/<type>  (None: 404)
   subject_index(bundle, status)                GET /api/subject_index
   subject_view(bundle, status, records, sid)   GET /api/subject?sid=           (None: 404)
+  linked(subjects, sid)                        (the subject view's `linked`)
   verdicts_view(verdicts)                      GET /api/verdicts
   findings_view(bundle, status)                GET /api/findings
   history(records, bundle)                     GET /api/history
@@ -16,6 +17,7 @@ directly. `records` is the decision list: `derive.merge_decisions(repo, hosted)`
 """
 from . import answers
 from . import findings as findings_mod
+from .schema import slot_ranges
 from .status import resolve
 
 
@@ -45,14 +47,33 @@ def _id_key(rec_id):
     return (prefix, int(num) if num.isdigit() else -1)
 
 
+AI_FINDINGS = ("map:", "sim:", "gap:")
+
+
+def suggested_by(finding_ids):
+    """Who suggested a review row, from its findings' ids: "ai" when any came
+    from embedding-similarity matching (`map:`, `sim:`, `gap:`), else "check"
+    when any came from a fixed lint rule (`lint:`), else "none" (nothing was
+    flagged; the row asks for a sign-off)."""
+    if any(f.startswith(AI_FINDINGS) for f in finding_ids):
+        return "ai"
+    if any(f.startswith("lint:") for f in finding_ids):
+        return "check"
+    return "none"
+
+
 def review_index(review):
-    """review.json without any items (the review home page); each type keeps
-    only `sids`, its items' SIDs in queue order (the All items page)."""
+    """review.json without any items (the review queue page); each type keeps
+    only `sids`, its items' SIDs in queue order, and `sources`, {sid:
+    suggested_by(its findings)}."""
     if review is None:
         return None
     return {**review, "tracks": [
         {**t, "types": [{**{k: v for k, v in ty.items() if k != "items"},
-                         "sids": [i["sid"] for i in ty["items"]]} for ty in t["types"]]}
+                         "sids": [i["sid"] for i in ty["items"]],
+                         "sources": {i["sid"]: suggested_by(i.get("findings") or [])
+                                     for i in ty["items"]}}
+                        for ty in t["types"]]}
         for t in review["tracks"]]}
 
 
@@ -88,6 +109,45 @@ def _touches(rec, sids):
         or any(s in sids for s in (rec.get("applied") or {}).get("created") or [])
 
 
+def ancestors(subjects, name):
+    """A class's ancestors by name (is_a, then mixins, all the way up), nearest first."""
+    out, todo = [], [name]
+    while todo:
+        body = (subjects.get(f"class:{todo.pop(0)}") or {}).get("payload") or {}
+        for p in ([body["is_a"]] if body.get("is_a") else []) + list(body.get("mixins") or []):
+            if p != name and p not in out:
+                out.append(p)
+                todo.append(p)
+    return out
+
+
+def linked(subjects, sid):
+    """{sid: registry record} of the items the subject page lists in its
+    tables, so it needs no request per row: a module's, enum's or subset's
+    members; a class's ancestors and every field (slot) the class or an
+    ancestor lists; a field's ranges (classes or enums); a field setting's
+    field; and, for every kind, the fields that point at it (`referenced_by`).
+    Unknown SIDs and the subject itself are left out."""
+    rec = subjects.get(sid)
+    if rec is None:
+        return {}
+    kind, payload = rec["kind"], rec.get("payload") or {}
+    want = list(rec.get("referenced_by") or [])
+    if kind in ("module", "enum", "subset"):
+        want += rec.get("members") or []
+    elif kind == "class":
+        for c in [rec["name"], *ancestors(subjects, rec["name"])]:
+            want.append(f"class:{c}")
+            body = (subjects.get(f"class:{c}") or {}).get("payload") or {}
+            want += [f"slot:{s}" for s in body.get("slots") or []]
+    elif kind == "slot":
+        for r in slot_ranges(payload):
+            want += [f"class:{r}", f"enum:{r}"]
+    elif kind == "usage":
+        want.append(f"slot:{rec['name']}")
+    return {s: subjects[s] for s in dict.fromkeys(want) if s in subjects and s != sid}
+
+
 def subject_view(bundle, status, records, sid):
     """Everything the subject page shows, or None for an unknown SID."""
     subjects = bundle["subjects"]["subjects"]
@@ -114,6 +174,7 @@ def subject_view(bundle, status, records, sid):
         "prompts": (bundle.get("prompts") or {}).get(sid) or [],
         "panels": (bundle.get("panels") or {}).get(sid) or [],
         "browse": (bundle.get("browse") or {}).get(sid),
+        "linked": linked(subjects, sid),
     }
 
 

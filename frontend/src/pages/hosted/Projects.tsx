@@ -1,10 +1,12 @@
-// Hosted home: the projects you are on (all of them for a superadmin). A
-// superadmin also sees each project's GitHub repo and can add a project.
+// Hosted home: the projects you are on (all of them for a superadmin), as a
+// table. A superadmin also sees each project's GitHub repo and can add a
+// project; results show as toasts, so nothing on the page moves.
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { saveErrorMessage } from '../../api/backend';
 import { adminCreateProject, adminListProjects, adminSyncProject, listHostedProjects, type NewProject } from '../../api/hosted';
 import { QueryState } from '../../components/QueryState';
+import { useToast } from '../../components/Toast';
 import { useInvalidateResources, useResource } from '../../hooks/useResource';
 import { projectPath } from '../../lib/paths';
 import { useHostedSession } from './session';
@@ -22,19 +24,22 @@ export default function Projects() {
       </div>
       <QueryState isPending={projects.isPending} error={projects.error} onRetry={projects.refetch} isEmpty={list.length === 0}
         empty={superadmin ? 'No projects yet. Add one below.' : "You are not on any project's team yet. Ask an admin to add you."}>
-        <ul className="type-grid">
-          {list.map((p) => (
-            <li key={p.slug}>
-              <Link to={projectPath(p.slug)} className="type-card">
-                <h3 className="m-0">{p.name}</h3>
-                <p className="type-card__help">
-                  {p.role === 'curator' ? 'You vote and decide' : p.role === 'voter' ? 'You vote' : 'Not on the team'}
-                  {p.synced_at ? ` · synced ${p.synced_at.slice(0, 10)}` : ' · not synced yet'}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="table" data-testid="projects">
+            <thead>
+              <tr><th>Project</th><th>You</th><th>Last synced</th></tr>
+            </thead>
+            <tbody>
+              {list.map((p) => (
+                <tr key={p.slug}>
+                  <td><Link to={projectPath(p.slug)} className="font-semibold">{p.name}</Link></td>
+                  <td>{p.role === 'curator' ? 'Vote and decide' : p.role === 'voter' ? 'Vote' : 'Not on the team'}</td>
+                  <td className="muted">{p.synced_at ? p.synced_at.slice(0, 10) : 'Not synced yet'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </QueryState>
       {superadmin ? <AdminProjects /> : null}
     </div>
@@ -49,18 +54,19 @@ function AdminProjects() {
   const rows = useResource(['adminProjects'], () => adminListProjects());
   const [form, setForm] = useState<NewProject>(EMPTY);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  const { showToast } = useToast();
   const set = (k: keyof NewProject) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   const act = async (fn: () => Promise<{ slug: string; last_error: string | null }>, done: string) => {
     setBusy(true);
     try {
       const p = await fn();
-      setMsg(p.last_error ? { error: true, text: `${p.slug}: ${p.last_error}` } : { error: false, text: done });
+      if (p.last_error) showToast(`${p.slug}: ${p.last_error}`, 'error');
+      else showToast(done);
       invalidate(['adminProjects']);
       invalidate(['projects']);
       return true;
     } catch (e) {
-      setMsg({ error: true, text: saveErrorMessage(e) });
+      showToast(saveErrorMessage(e), 'error');
       return false;
     } finally {
       setBusy(false);
@@ -70,10 +76,9 @@ function AdminProjects() {
 
   return (
     <>
-      <h2 className="mb-0">Project repositories</h2>
-      {msg ? <div className={msg.error ? 'banner banner--error' : 'banner'} role={msg.error ? 'alert' : 'status'}>{msg.text}</div> : null}
+      <h2 className="section__title">Project repositories</h2>
       <QueryState isPending={rows.isPending} error={rows.error} onRetry={rows.refetch} isEmpty={live.length === 0} empty="No projects yet.">
-        <div className="card p-0 overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr><th>Project</th><th>Repository</th><th>Commit</th><th>Last check</th><th /></tr>
@@ -99,12 +104,12 @@ function AdminProjects() {
           </table>
         </div>
       </QueryState>
-      <form className="card form" onSubmit={(e) => {
+      <form className="section form" onSubmit={(e) => {
         e.preventDefault();
         void act(() => adminCreateProject(form), `Added ${form.name}. Put people on its team from the project's Team page.`)
           .then((ok) => ok && setForm(EMPTY));
       }}>
-        <h3 className="m-0">Add a project</h3>
+        <h2 className="section__title">Add a project</h2>
         <p className="text-sm m-0">The repository must be public on GitHub and commit its snapshot file (<code>snapshot:</code> in its workbench.yaml).</p>
         <div className="form__row">
           <label className="form__label" htmlFor="np-slug">Short name</label>

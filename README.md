@@ -294,11 +294,18 @@ npm --prefix frontend run dev        # dev loop: Vite on :5190, proxies to the A
 npm --prefix frontend test           # Vitest
 ```
 
-Menu: **Review** (one card per review type; each type page lists its items
-with one-click answers, which are votes), **Approved** (curator decisions
-waiting to reach the repository), **More** (History, All items, Findings,
-Team, and the project's `more_links`). A subject page has the full decision
-form.
+Menu: **Review** (one table with a row per item and review type, highest
+priority first, with Search, Type and Status filters kept in the URL; a row
+opens its question with one-click answers, which are votes, and its type links
+to that review type's page, which lists every item of the type and has "Approve
+all" for sign-off), **Browse** (the schema's modules by layer, each with the
+classes and value lists it defines, and a search over every item; search and
+Kind filter kept in the URL), **Approved** (curator decisions waiting to reach
+the repository), **More** (History, Findings, Team, and the project's
+`more_links`). A subject page is the browser's page for one item: a trail up
+its container chain, what it holds as a table (a class's fields and its rules
+in plain words, a value list's values, a module's items), every name a link,
+its open suggestions in the queue, and the full decision form.
 
 The browser has no answer logic and names no project: `cwb review` builds
 every item (title, plain-language reasons, choices, ready-made answers) in

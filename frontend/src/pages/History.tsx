@@ -41,7 +41,7 @@ export default function History() {
           Every decision, newest first. <span data-testid="count">Showing {shown.length} of {rows.length}.</span>
         </p>
       </div>
-      <form className="filters card" onSubmit={(e) => e.preventDefault()}>
+      <form className="filters" onSubmit={(e) => e.preventDefault()}>
         {KEYS.map(([k, label]) => (
           <label key={k} className="filters__field">
             <span className="muted text-xs">{label}</span>
@@ -59,7 +59,7 @@ export default function History() {
         </label>
       </form>
       <QueryState isPending={history.isPending} error={history.error} onRetry={history.refetch}>
-        <div className="card overflow-x-auto p-0">
+        <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr><th>Id</th><th>Item</th><th>Decision</th><th>Status</th><th>Who / when</th><th>Why</th></tr>

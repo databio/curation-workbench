@@ -75,6 +75,13 @@ def test_review_ui_bodies(scratch):
     rv = derive.review(bundle, st, review.next_id(wb.store))
     idx = views.review_index(rv)
     assert idx["version"] == 2 and idx["more_links"]
+    # Who suggested each row: embedding matches (AI) on vocabulary links and
+    # duplicates, lint rules (checks) on schema fields, nothing on sign-offs.
+    types = {f"{t['id']}/{ty['id']}": ty for t in idx["tracks"] for ty in t["types"]}
+    assert all(list(ty["sources"]) == ty["sids"] for ty in types.values())
+    assert set(types["vocabulary/signoff"]["sources"].values()) == {"none"}
+    assert set(types["schema/fields"]["sources"].values()) == {"check"}
+    assert "ai" in types["vocabulary/links"]["sources"].values()
     committed = json.loads((scratch / "curation" / "review.json").read_text())
     assert idx["progress"]["waiting"] == sum(t["total"] for t in committed["tracks"])
     links = next(ty for t in committed["tracks"] if t["id"] == "vocabulary"

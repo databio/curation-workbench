@@ -86,12 +86,12 @@ export function BaseModal({
     };
   }, [isOpen]);
 
-  // Focus first focusable element when opened
+  // Focus the first field in the body when opened (else the first button)
   useEffect(() => {
     if (isOpen && modalRef.current) {
       const focusable = modalRef.current.querySelector<HTMLElement>(
-        'input, textarea, select, button'
-      );
+        '.modal__body input, .modal__body textarea, .modal__body select'
+      ) ?? modalRef.current.querySelector<HTMLElement>('button');
       focusable?.focus();
     }
   }, [isOpen]);

@@ -120,3 +120,40 @@ export function describeOperation(op: Record<string, unknown> | null | undefined
     .filter(([k, v]) => k !== 'op' && v !== null && v !== undefined && v !== '')
     .map(([k, v]) => [humanize(k), showValue(v)]);
 }
+
+/** JSON with object keys sorted, so equal values give equal text. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
+/**
+ * The answer key of a person's suggestion (a vote on the `subject` question):
+ * the verdict alone when the change has no fields ("keep"), else the verdict,
+ * a dot and 8 hex characters of the change, so two different new descriptions
+ * are two answers and the same change suggested twice is one.
+ */
+export function suggestionAnswer(verdict: string, operation: Record<string, unknown> | null | undefined, also: string[] = []): string {
+  const op = Object.fromEntries(Object.entries(operation ?? {}).filter(([k]) => k !== 'op'));
+  if (!Object.keys(op).length && !also.length) return verdict;
+  // FNV-1a, 32 bits: short, stable, and enough to tell a handful of suggestions apart.
+  let h = 0x811c9dc5;
+  for (const ch of canonical({ op, also: [...also].sort() })) {
+    h ^= ch.codePointAt(0)!;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${verdict}.${h.toString(16).padStart(8, '0')}`;
+}
+
+/** The kind's "leave it as it is" verdict (`keep`), if it has one: what Disagree votes for. */
+export function keepVerdict(kind: string, verdicts: Verdicts | null | undefined): string | null {
+  const vs = verdicts?.[kind];
+  if (!vs) return null;
+  if (vs.keep && !vs.keep.seed_only) return 'keep';
+  const found = Object.entries(vs).find(([, v]) => !v.seed_only && !v.operation && /^(keep|no change)/i.test(v.label));
+  return found?.[0] ?? null;
+}

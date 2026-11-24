@@ -9,7 +9,7 @@ export function safeReturnTo(raw: string | null): string {
 }
 
 export default function Login() {
-  const { user, loading, login } = useSnapgate();
+  const { user, loading, login, demoLogin } = useSnapgate();
   const [params] = useSearchParams();
   const returnTo = safeReturnTo(params.get('returnTo'));
   if (loading) return null;
@@ -29,6 +29,12 @@ export default function Login() {
       }}>
         Sign in
       </button>
+      {/* Local dev server only: demoLogin exists only when enableDemoLogin (import.meta.env.DEV). */}
+      {demoLogin ? (
+        <button type="button" className="btn ml-2" onClick={() => void demoLogin('admin')}>
+          Demo sign-in (local only)
+        </button>
+      ) : null}
     </div>
   );
 }

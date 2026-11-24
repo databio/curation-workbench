@@ -62,7 +62,16 @@ export interface ReviewTypeMeta {
   count: number;
   /** In the review index only: the SIDs of the type's items, in queue order. */
   sids?: string[];
+  /** In the review index only: who suggested each item's row, by SID. */
+  sources?: Record<string, SuggestedBy>;
 }
+
+/**
+ * Who suggested a review row, from its findings: "ai" (embedding-similarity
+ * matching), "check" (a fixed rule in the code) or "none" (nothing flagged;
+ * the row asks for a sign-off).
+ */
+export type SuggestedBy = 'ai' | 'check' | 'none';
 
 export interface TrackMeta {
   id: string;
@@ -182,21 +191,29 @@ export interface Prompt {
   decide_on?: 'owner_class' | null;
 }
 
+/** One registry record (subjects.json): the item's payload and its links. */
+export type SubjectRecord = Record<string, unknown> & {
+  sid: string;
+  kind: string;
+  name: string;
+  label?: string;
+  slug: string;
+  hash: string;
+  payload: Record<string, unknown>;
+  retired?: boolean;
+  container?: string | null;
+  layer?: number | null;
+  file?: string | null;
+  module?: string | null;
+  owner_class?: string | null;
+  members?: string[];
+  referenced_by?: string[];
+  used_by?: string[];
+  inherited_by?: string[];
+};
+
 export interface SubjectView {
-  subject: Record<string, unknown> & {
-    sid: string;
-    kind: string;
-    name: string;
-    label?: string;
-    slug: string;
-    hash: string;
-    payload: Record<string, unknown>;
-    retired?: boolean;
-    container?: string | null;
-    layer?: number | null;
-    file?: string | null;
-    owner_class?: string | null;
-  };
+  subject: SubjectRecord;
   status: { state: State; score: number; open_findings: string[]; latest?: string | null };
   findings: Finding[];
   decisions: Decision[];
@@ -206,6 +223,12 @@ export interface SubjectView {
   browse: string | null;
   /** Hosted only: current votes on this subject. */
   votes?: Vote[];
+  /**
+   * The records the page lists in its tables, by SID: a module's, enum's or
+   * subset's members, a class's ancestors and fields, a field's ranges, and
+   * the fields that point at this item. Older servers leave it out.
+   */
+  linked?: Record<string, SubjectRecord>;
 }
 
 export interface FieldSchema {
@@ -310,6 +333,8 @@ export interface Question {
   answers: QuestionAnswer[];
   total: number;
   stale: number;
+  /** Who cast the oldest vote (on a `subject` question: who first suggested a change). Older servers leave it out. */
+  first_voter?: { id: number; name: string } | null;
   mine: MyVote | null;
 }
 

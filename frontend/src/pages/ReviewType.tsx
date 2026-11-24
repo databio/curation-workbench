@@ -1,6 +1,7 @@
 // One review type's page: breadcrumb, title, question, then every item of
 // that type with ready-made answers (ReviewItem); each click is a vote. Items
 // with a `group` (sign-off) render under group headings with "Approve all".
+// Rows are plain lines in a list, not boxes.
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { saveErrorMessage, useBackend } from '../api/backend';
@@ -105,7 +106,7 @@ export default function ReviewType() {
         <div className="page">
           <div>
             <nav className="crumbs">
-              <Link to={projectPath(project.slug)}>Review</Link> › {page.data.track.title}
+              <Link to={projectPath(project.slug)}>Review queue</Link> › {page.data.track.title}
             </nav>
             <h1 className="m-0">{page.data.type.title}</h1>
             {page.data.type.question ? <p className="text-lg mt-1 mb-0">{page.data.type.question}</p> : null}
@@ -120,12 +121,12 @@ export default function ReviewType() {
               </label>
               <input type="search" className="form__input form__input--md" placeholder="Search…" aria-label="Search"
                 value={search} onChange={(e) => setSearch(e.target.value)} />
+              {progress ? <span className="muted text-sm" role="status">{progress}</span> : null}
             </div>
-            {progress ? <p className="muted text-sm mb-0" role="status">{progress}</p> : null}
           </div>
 
           {visible.length === 0 ? (
-            <div className="card query-state" data-testid="empty">{emptyText}</div>
+            <p className="query-state m-0" data-testid="empty">{emptyText}</p>
           ) : (
             groups.map(([name, rows]) => {
               const undone = rows.filter((it) => !isDone(it) && approveAction(it));

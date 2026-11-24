@@ -1,6 +1,12 @@
 /* Generic BEM components (most from Pigeon's). Tokens only: no raw colours, px or rem here. */
 
 /* --- base elements --- */
+/* Keep room for the scrollbar, so a dialog (which stops the page scrolling)
+   does not shift the page sideways. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background: rgb(var(--color-background));
@@ -207,19 +213,45 @@ body {
   gap: var(--space-3);
 }
 
-/* --- card --- */
-.card {
-  padding: var(--space-4) var(--space-6);
-  border: var(--border-width) solid rgb(var(--color-border));
-  border-radius: var(--radius-md);
-  background: rgb(var(--color-surface));
-  box-shadow: var(--shadow-sm);
+/* --- section: a plain heading over its content, no box --- */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.card__title {
-  margin: 0 0 var(--space-2);
+.section__title {
+  margin: 0;
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-width) solid rgb(var(--color-border));
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
+}
+
+/* A column of sections. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* A list with no bullets or indent, one item per line. */
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Numbered steps (Approved: how decisions reach the repository). */
+.steps {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.steps li + li {
+  margin-top: var(--space-1);
 }
 
 /* --- buttons --- */
@@ -278,6 +310,17 @@ body {
   font-size: var(--font-size-sm);
 }
 
+/* The answer button that holds my vote: ringed, with a check mark. */
+.btn--chosen {
+  outline: calc(var(--border-width) * 2) solid rgb(var(--color-success));
+  outline-offset: var(--border-width);
+  font-weight: var(--font-weight-semibold);
+}
+
+.btn--chosen::before {
+  content: '✓';
+}
+
 .link-button {
   padding: 0;
   border: 0;
@@ -307,6 +350,11 @@ body {
   font-weight: var(--font-weight-medium);
 }
 
+/* A number column (scores, counts): right-aligned. */
+.table .table__num {
+  text-align: right;
+}
+
 .align-top td {
   vertical-align: top;
 }
@@ -330,13 +378,14 @@ body {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
 }
 
 .filters__field {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filters__field--grow {
@@ -345,6 +394,7 @@ body {
 
 .filters__field .form__input {
   flex: none;
+  max-width: 100%;
 }
 
 /* --- text helpers --- */

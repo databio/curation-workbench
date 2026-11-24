@@ -112,11 +112,15 @@ def tally(votes: list[dict], members: dict) -> tuple[list[dict], list[int], int,
     return rows, counted, sum(a["count"] for a in rows), sum(a["stale"] for a in rows)
 
 
-def _question(key, votes, res, members, me_id) -> dict:
+def _question(key, votes, res, members, me_id, names) -> dict:
     answers, _, total, stale = tally(votes, members)
     mine = next((v for v in votes if v["user_id"] == me_id), None)
+    # Who cast the oldest vote (on a `subject` question: who first suggested a change).
+    first = votes[0] if votes else None
     return {"sid": key[0], "review_type": key[1], **_state(res), "answers": answers,
             "total": total, "stale": stale,
+            "first_voter": None if first is None else {
+                "id": first["user_id"], "name": names.get(first["user_id"], "")},
             "mine": None if mine is None else {
                 "vote_id": mine["id"], "answer": mine["answer"], "proposal": mine["proposal"],
                 "comment": mine["comment"], "stale": mine["stale"]}}
@@ -130,7 +134,8 @@ def _questions(conn, project_id, me_id, sid=None, review_type=None) -> list[dict
     for v in votes:
         by_key.setdefault((v["subject"], v["review_type"]), []).append(v)
     keys = sorted(set(by_key) | set(res))
-    return [_question(k, by_key.get(k, []), res.get(k), members, me_id) for k in keys]
+    names = _names(conn, [vs[0]["user_id"] for vs in by_key.values()])
+    return [_question(k, by_key.get(k, []), res.get(k), members, me_id, names) for k in keys]
 
 
 def subject_votes(conn, project_id, sid) -> list[dict]:

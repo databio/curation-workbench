@@ -1,12 +1,19 @@
-// Open findings grouped by check (rule), each group expandable into its findings.
-import { useMemo, useState } from 'react';
+// Open findings: a table of checks (rules) with their counts; each check has
+// its own page listing its findings (FindingsCheck).
+import { useMemo } from 'react';
+import { Link, useParams } from 'react-router';
+import { useBackend } from '../api/backend';
 import type { Finding } from '../api/types';
 import { LazyList } from '../components/LazyList';
 import { QueryState } from '../components/QueryState';
 import { SubjectLink } from '../components/SubjectLink';
 import { useFindings, useSubjectIndex } from '../hooks/useData';
+import { findingsCheckPath, findingsPath } from '../lib/paths';
 
 const SEVERITY_ORDER: Record<string, number> = { error: 0, warn: 1, info: 2 };
+
+/** A severity in words. */
+export const SEVERITY_WORDS: Record<string, string> = { error: 'Error', warn: 'Warning', info: 'Note' };
 
 export function groupFindings(findings: Finding[]): [string, Finding[]][] {
   const by = new Map<string, Finding[]>();
@@ -21,44 +28,89 @@ export const ruleName = (rule: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+function Severity({ severity }: { severity: string }) {
+  return (
+    <span className="nowrap">
+      <span className={`sev-dot sev-dot--${severity}`} /> {SEVERITY_WORDS[severity] ?? severity}
+    </span>
+  );
+}
+
 export default function Findings() {
+  const { project } = useBackend();
   const findings = useFindings();
-  const index = useSubjectIndex();
   const groups = useMemo(() => groupFindings(findings.data ?? []), [findings.data]);
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="page">
       <div>
         <h1 className="m-0">Findings</h1>
         <p className="page__lede text-sm mt-1">
-          What the automatic checks flagged and nobody has settled, by check. Open a check to see its items.
+          What the automatic checks flagged and nobody has settled, by check. Pick a check to see its items.
         </p>
       </div>
       <QueryState isPending={findings.isPending} error={findings.error} onRetry={findings.refetch} isEmpty={groups.length === 0}
         empty="No open findings.">
-        <ul className="stack finding-groups">
-          {groups.map(([rule, list]) => (
-            <li key={rule} className="card">
-              <button type="button" className="finding-group__head" aria-expanded={open === rule}
-                title={`${rule} · ${list[0].severity}`} onClick={() => setOpen(open === rule ? null : rule)}>
-                <span className={`sev-dot sev-dot--${list[0].severity}`} />
-                <span className="font-medium">{ruleName(rule)}</span>
-                <span className="muted tabular">{list.length}</span>
-              </button>
-              {open === rule ? (
-                <LazyList as="ul" className="finding-list mt-2" items={list} keyOf={(f) => f.id}
-                  render={(f) => (
-                    <li title={f.message}>
-                      <span className="flex-1 min-w-0">{f.text ?? f.message}</span>
-                      <span className="flex flex-wrap gap-2">
-                        {f.subjects.map((s) => <SubjectLink key={s} sid={s} index={index.data} />)}
-                      </span>
-                    </li>
-                  )} />
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="table" data-testid="checks">
+            <thead>
+              <tr><th>Check</th><th>Level</th><th className="table__num">Open</th></tr>
+            </thead>
+            <tbody>
+              {groups.map(([rule, list]) => (
+                <tr key={rule}>
+                  <td title={rule}><Link to={findingsCheckPath(project.slug, rule)}>{ruleName(rule)}</Link></td>
+                  <td><Severity severity={list[0].severity} /></td>
+                  <td className="table__num tabular">{list.length}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </QueryState>
+    </div>
+  );
+}
+
+/** One check's open findings, one row each, with the items they are about. */
+export function FindingsCheck() {
+  const { rule = '' } = useParams();
+  const { project } = useBackend();
+  const findings = useFindings();
+  const index = useSubjectIndex();
+  const list = useMemo(() => (findings.data ?? []).filter((f) => f.rule === rule && f.open !== false), [findings.data, rule]);
+  return (
+    <div className="page">
+      <div>
+        <nav className="crumbs">
+          <Link to={findingsPath(project.slug)}>Findings</Link> › {ruleName(rule)}
+        </nav>
+        <h1 className="m-0">{ruleName(rule)}</h1>
+        {list.length ? (
+          <p className="page__lede text-sm mt-1 tabular">
+            <Severity severity={list[0].severity} /> · {list.length} open
+          </p>
+        ) : null}
+      </div>
+      <QueryState isPending={findings.isPending} error={findings.error} onRetry={findings.refetch} isEmpty={list.length === 0}
+        empty="Nothing open for this check.">
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead>
+              <tr><th>What was found</th><th>Items</th></tr>
+            </thead>
+            <LazyList as="tbody" columns={2} pageSize={100} items={list} keyOf={(f) => f.id} resetKey={rule}
+              render={(f) => (
+                <tr className="align-top" title={f.message}>
+                  <td>{f.text ?? f.message}</td>
+                  <td>
+                    <span className="flex flex-wrap gap-2">
+                      {f.subjects.map((s) => <SubjectLink key={s} sid={s} index={index.data} />)}
+                    </span>
+                  </td>
+                </tr>
+              )} />
+          </table>
+        </div>
       </QueryState>
     </div>
   );

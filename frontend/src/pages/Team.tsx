@@ -7,6 +7,7 @@ import { saveErrorMessage, useBackend } from '../api/backend';
 import type { TeamMember } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QueryState } from '../components/QueryState';
+import { useToast } from '../components/Toast';
 import { useInvalidateResources, useResource } from '../hooks/useResource';
 import { projectPath } from '../lib/paths';
 
@@ -21,7 +22,7 @@ export default function Team() {
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [adding, setAdding] = useState('');
   const [role, setRole] = useState<'voter' | 'curator'>('voter');
-  const [msg, setMsg] = useState('');
+  const { showToast } = useToast();
 
   if (!can.adminTeam) return <Navigate to={projectPath(project.slug)} replace />;
 
@@ -31,10 +32,9 @@ export default function Team() {
   const act = async (fn: () => Promise<void>) => {
     try {
       await fn();
-      setMsg('');
       refresh();
     } catch (e) {
-      setMsg(saveErrorMessage(e));
+      showToast(saveErrorMessage(e), 'error');
     }
   };
 
@@ -44,9 +44,8 @@ export default function Team() {
         <h1 className="m-0">Team</h1>
         <p className="page__lede text-sm mt-1">Voters vote; curators also decide.</p>
       </div>
-      {msg ? <div className="banner banner--error" role="alert">{msg}</div> : null}
       <QueryState isPending={team.isPending} error={team.error} onRetry={team.refetch} isEmpty={members.length === 0} empty="No one is on this team yet.">
-        <div className="card p-0 overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr><th>Name</th><th>Email</th><th>Role</th><th /></tr>
@@ -74,22 +73,24 @@ export default function Team() {
           </table>
         </div>
       </QueryState>
-      <form className="card toolbar" onSubmit={(e) => {
+      <form className="section" onSubmit={(e) => {
         e.preventDefault();
         if (adding) void act(() => backend.setMember!(Number(adding), role)).then(() => setAdding(''));
       }}>
-        <span className="font-semibold">Add member</span>
-        <select className="form__input" aria-label="Person" value={adding} onChange={(e) => setAdding(e.target.value)}>
-          <option value="">Choose an approved account…</option>
-          {candidates.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-        </select>
-        <select className="form__input" aria-label="New role" value={role} onChange={(e) => setRole(e.target.value as 'voter' | 'curator')}>
-          <option value="voter">voter</option>
-          <option value="curator">curator</option>
-        </select>
-        <button type="submit" className="btn btn--primary btn--sm" disabled={!adding}>
-          Add
-        </button>
+        <h2 className="section__title">Add a member</h2>
+        <div className="toolbar">
+          <select className="form__input" aria-label="Person" value={adding} onChange={(e) => setAdding(e.target.value)}>
+            <option value="">Choose an approved account…</option>
+            {candidates.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+          </select>
+          <select className="form__input" aria-label="New role" value={role} onChange={(e) => setRole(e.target.value as 'voter' | 'curator')}>
+            <option value="voter">voter</option>
+            <option value="curator">curator</option>
+          </select>
+          <button type="submit" className="btn btn--primary btn--sm" disabled={!adding}>
+            Add
+          </button>
+        </div>
       </form>
       <ConfirmDialog
         isOpen={!!removing}

@@ -6,13 +6,13 @@ import { ResourceCacheContext } from '../src/services/resourceCacheContext';
 import { ToastProvider } from '../src/components/Toast';
 import { projectChildren } from '../src/router';
 
-/** Render the app's project routes at `path` with `backend`. */
+/** Render the app's project routes at `path` with `backend`; `router.state.location` is the URL. */
 export function renderAt(path: string, backend: Backend) {
   const cache = createResourceCache({ staleTime: 0, retry: NO_RETRY });
   const router = createMemoryRouter([{ path: '/p/:project', element: <Outlet />, children: projectChildren }], {
     initialEntries: [path],
   });
-  return render(
+  const result = render(
     <ToastProvider>
       <ResourceCacheContext.Provider value={cache}>
         <BackendContext.Provider value={backend}>
@@ -21,4 +21,5 @@ export function renderAt(path: string, backend: Backend) {
       </ResourceCacheContext.Provider>
     </ToastProvider>,
   );
+  return { ...result, router };
 }

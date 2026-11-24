@@ -143,3 +143,54 @@ def test_status_is_derived_on_read_after_a_write(client, engine, team, auth_head
     r = client.post(T + "/decisions", json=decision_body(toy_hash, sid=SID), headers=hc)
     assert r.status_code == 201, r.text
     assert before != "settled" and state() == "settled"
+
+
+def test_a_persons_suggestion_is_a_subject_vote(client, team, auth_headers, toy_hash):
+    """A suggestion from a person is a vote on the `subject` question. Its answer
+    is the verdict, or the verdict plus `.<key>`, so two different changes of
+    one verdict are two answers. The question names who suggested first, and a
+    curator turns the leading proposal into a decision that `cwb pull` exports."""
+    hv, hv2, hc = (auth_headers(u) for u in (team.voter, team.voter2, team.curator))
+
+    def suggest(h, answer, text, rationale="clearer"):
+        proposal = {"verdict": "edit_description", "rationale": rationale,
+                    "operation": {"op": "edit_description", "description": text}}
+        return client.put(T + "/votes", json=vote_body(toy_hash, review_type="subject", answer=answer,
+                                                       proposal=proposal), headers=h)
+
+    r = suggest(hv, "edit_description.k1", "A toy term.")
+    assert r.status_code == 200, r.text
+    assert suggest(hv2, "edit_description.k2", "Another text.", "shorter").status_code == 200
+    assert suggest(hc, "edit_description.k1", "A toy term.").status_code == 200     # agrees
+    r = suggest(hv2, "rename.k3", "Mismatch")
+    assert r.status_code == 400 and "proposal whose verdict is the answer" in r.json()["detail"]
+    r = client.put(T + "/votes", json=vote_body(toy_hash, review_type="subject", answer="keep.x"),
+                   headers=hv2)
+    assert r.status_code == 200                                                   # keep, with a key
+
+    [q] = questions(client, hv, review_type="subject")
+    assert q["first_voter"] == {"id": team.voter.id, "name": "Vic Voter"}
+    assert [(a["answer"], a["count"]) for a in q["answers"]] == [("edit_description.k1", 2),
+                                                                 ("keep.x", 1)]
+    assert q["answers"][0]["proposal"]["operation"]["description"] == "A toy term."
+
+    r = client.post(T + "/questions/resolve", json={
+        "sid": SID, "review_type": "subject", "outcome": "decision",
+        "from_vote": q["answers"][0]["vote_ids"][0]}, headers=hc)
+    assert r.status_code == 200, r.text
+    d = r.json()["decision"]
+    assert d["verdict"] == "edit_description" and d["rationale"] == "clearer"
+    assert d["operation"] == {"op": "edit_description", "description": "A toy term."}
+    exported = client.get(T + "/decisions/export", headers=hc).json()["decisions"]
+    assert [x["id"] for x in exported] == [d["id"]]
+
+
+def test_first_voter_on_every_question(client, team, auth_headers, toy_hash):
+    hv, hv2 = auth_headers(team.voter), auth_headers(team.voter2)
+    client.put(T + "/votes", json=vote_body(toy_hash), headers=hv2)
+    client.put(T + "/votes", json=vote_body(toy_hash), headers=hv)
+    [q] = questions(client, hv)
+    assert q["first_voter"] == {"id": team.voter2.id, "name": "Val Voter"}
+    client.delete(T + "/votes", params={"sid": SID, "review_type": LINKS}, headers=hv2)
+    [q] = questions(client, hv)
+    assert q["first_voter"] == {"id": team.voter.id, "name": "Vic Voter"}

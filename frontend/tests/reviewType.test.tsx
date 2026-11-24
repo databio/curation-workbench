@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { CurationError } from '../src/api/backend';
-import type { Question } from '../src/api/types';
+import type { Question, Vote } from '../src/api/types';
 import { action, CURATOR, fakeBackend, item, page, VOTER } from './fakeBackend';
 import { triggerIntersection } from './io';
 import { renderAt } from './render';
@@ -29,6 +29,8 @@ describe('review type page', () => {
     expect(screen.queryByTestId('hint')).toBeNull();
     expect(screen.queryByLabelText('Note')).toBeNull();
     expect(screen.queryByText(/Need another action/)).toBeNull();
+    // Rows are plain list items, not boxed cards.
+    expect(document.querySelector('.card, details')).toBeNull();
   });
 
   it('empty states: nothing of this kind, all answered, or no search match', async () => {
@@ -62,8 +64,13 @@ describe('review type page', () => {
     });
     renderAt(PATH, b);
     await screen.findByText('term 1');
-    await userEvent.click(screen.getByRole('button', { name: 'Add a note' }));   // the box appears on demand
-    await userEvent.type(screen.getByLabelText('Note'), 'Because.');
+    // The note opens in a dialog over the page; the row's link then shows it.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a note' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Note'), 'Because.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save note' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Note: Because.' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Keep' }));
     await waitFor(() => expect(b.answer).toHaveBeenCalledTimes(1));
     expect(b.answer.mock.calls[0][0]).toMatchObject({ sid: 'term:T1', reviewType: 'vocabulary/signoff', hash: 'h1', comment: 'Because.' });
@@ -71,9 +78,13 @@ describe('review type page', () => {
       subject: 'term:T1', verdict: 'keep', operation: null, rationale: 'Because.', also_affects: ['term:T9'],
       evidence: [{ kind: 'finding', id: 'f:1' }], subject_hashes: { 'term:T1': 'h1', 'term:T9': 'h9' }, supersedes: null,
     });
-    // The vote line names the button that was clicked.
+    // The vote line names the button that was clicked; the buttons stay, the chosen one marked.
     expect(await screen.findByText(/Your vote: Keep/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retract' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep' })).toHaveAttribute('aria-pressed', 'true');
+    // Opening the note again starts from the saved note.
+    await userEvent.click(screen.getByRole('button', { name: 'Note: Because.' }));
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Note')).toHaveValue('Because.');
   });
 
   it('editor actions validate and read the editor into the operation', async () => {
@@ -184,7 +195,20 @@ describe('votes and tallies', () => {
     expect(screen.getByRole('button', { name: 'Close, nothing to do' })).toBeInTheDocument();
   });
 
-  it('voters vote and see no decide buttons; their vote shows with Change and Retract', async () => {
+  it('who voted opens in a dialog, not under the row', async () => {
+    const votes = [{ id: 7, sid: 'term:T1', review_type: 'vocabulary/signoff', answer: choiceA.answer, user: { id: 1, name: 'Ann' },
+      proposal: { verdict: 'merge' }, comment: 'same idea', stale: false }] as unknown as Vote[];
+    const b = fakeBackend(CURATOR, { page: page([it1]), questions: [question()], votes });
+    renderAt(PATH, b);
+    await userEvent.click(await screen.findByRole('button', { name: 'Who voted' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Who voted' });
+    expect(await within(dialog).findByText('Ann')).toBeInTheDocument();
+    expect(within(dialog).getByText('same idea')).toBeInTheDocument();
+    expect(b.votes).toHaveBeenCalledWith('term:T1', 'vocabulary/signoff');
+    expect(row('term:T1').querySelector('ul.tally__votes')).toBeNull();
+  });
+
+  it('voters vote and see no decide buttons; their vote shows with Retract, and another button changes it', async () => {
     const b = fakeBackend(VOTER, {
       page: page([it1]),
       questions: [question({ mine: { vote_id: 9, answer: choiceB.answer, proposal: { verdict: 'keep' }, comment: null, stale: false } })],
@@ -196,7 +220,10 @@ describe('votes and tallies', () => {
     expect(screen.queryByRole('button', { name: /^Decide/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /nothing to do/ })).toBeNull();
     expect(screen.getByTestId('progress')).toHaveTextContent('1 of 1 answered');
-    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    // No "Change": the buttons stay, mine is marked, and a click on another changes the vote.
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Different' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Merge' })).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(screen.getByRole('button', { name: 'Merge' }));
     await waitFor(() => expect(b.answer).toHaveBeenCalledWith(
       expect.objectContaining({ sid: 'term:T1', action: expect.objectContaining({ answer: choiceA.answer }) }),

@@ -5,6 +5,8 @@ export interface ConfirmTextarea {
   label: string;
   maxLength: number;
   placeholder?: string;
+  /** What the box holds when the dialog opens (default: empty). */
+  initial?: string;
 }
 
 interface ConfirmDialogProps {
@@ -36,9 +38,10 @@ export function ConfirmDialog({
   const [value, setValue] = useState('');
   const [running, setRunning] = useState(false);
 
+  const initial = textarea?.initial ?? '';
   useEffect(() => {
-    if (isOpen) setValue('');
-  }, [isOpen]);
+    if (isOpen) setValue(initial);
+  }, [isOpen, initial]);
 
   const tooLong = !!textarea && value.length > textarea.maxLength;
 

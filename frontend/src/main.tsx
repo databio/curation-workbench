@@ -16,7 +16,7 @@ const router = createBrowserRouter(hostedRoutes);
 root.render(
   <React.StrictMode>
     {/* apiUrl="" because snapgate is mounted at the app root (/auth/*), same origin. */}
-    <SnapgateProvider apiUrl="" userAdmin>
+    <SnapgateProvider apiUrl="" userAdmin enableDemoLogin={import.meta.env.DEV}>
       <ToastProvider>
         <ResourceCacheContext.Provider value={createAppCache()}>
           <RouterProvider router={router} />

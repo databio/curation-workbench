@@ -413,8 +413,15 @@ def validate_vote(vote, ctx):
                     isinstance(e, dict) and e.get("kind") in EVIDENCE_KINDS for e in ev):
                 errors.append(f"proposal.evidence must be a list of {{kind, id?, detail?}}, "
                               f"kind in {list(EVIDENCE_KINDS)}")
-    if rt == "subject" and (proposal is None or proposal.get("verdict") != answer):
-        errors.append("a vote on the subject itself needs a proposal whose verdict is the answer")
+    # A vote on the subject itself (a person's suggestion): its answer is the
+    # proposal's verdict, or the verdict plus `.<key>` so two different
+    # changes of one verdict (two new descriptions) are told apart.
+    if rt == "subject" and not (
+            proposal is not None and isinstance(answer, str)
+            and isinstance(proposal.get("verdict"), str)
+            and answer.split(".", 1)[0] == proposal["verdict"]):
+        errors.append("a vote on the subject itself needs a proposal whose verdict is the answer "
+                      "(or the verdict, a dot and a key)")
 
     comment = vote.get("comment", "")
     if comment is None:

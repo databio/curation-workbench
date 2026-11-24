@@ -2,7 +2,7 @@
 // saved decision back to the button that made it.
 import { describe, expect, it } from 'vitest';
 import type { Verdicts } from '../src/api/types';
-import { actionForDecision, describeOperation, verdictLabel } from '../src/lib/draft';
+import { actionForDecision, describeOperation, keepVerdict, suggestionAnswer, verdictLabel } from '../src/lib/draft';
 import { action, item } from './fakeBackend';
 
 const VERDICTS: Verdicts = {
@@ -43,5 +43,27 @@ describe('actionForDecision', () => {
     expect(actionForDecision(it1, { verdict: 'edit_description', operation: { op: 'edit_description', description: 'new' } })?.label)
       .toBe('Save new definition');
     expect(actionForDecision(it1, { verdict: 'merge', operation: null })).toBeUndefined();
+  });
+});
+
+describe('suggestionAnswer', () => {
+  it('is the verdict for a change with no fields, else the verdict and a key of the change', () => {
+    expect(suggestionAnswer('keep', null)).toBe('keep');
+    expect(suggestionAnswer('delete', { op: 'delete' })).toBe('delete');
+    const a = suggestionAnswer('edit_description', { op: 'edit_description', description: 'A.' });
+    expect(a).toMatch(/^edit_description\.[0-9a-f]{8}$/);
+    // The same change (keys in any order) is the same answer; another change is another.
+    expect(suggestionAnswer('edit_description', { description: 'A.', op: 'edit_description' })).toBe(a);
+    expect(suggestionAnswer('edit_description', { op: 'edit_description', description: 'B.' })).not.toBe(a);
+    expect(suggestionAnswer('merge', { into: 'term:Y' }, ['term:Y'])).not.toBe(suggestionAnswer('merge', { into: 'term:Y' }));
+  });
+});
+
+describe('keepVerdict', () => {
+  it('is the kind\'s keep, or a verdict labelled "keep" or "no change", else none', () => {
+    expect(keepVerdict('term', VERDICTS)).toBe('keep');
+    expect(keepVerdict('other', { other: { leave: { label: 'No change', terminal: true } } })).toBe('leave');
+    expect(keepVerdict('other', { other: { drop: { label: 'Drop', terminal: true } } })).toBeNull();
+    expect(keepVerdict('term', undefined)).toBeNull();
   });
 });
