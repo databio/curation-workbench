@@ -47,14 +47,19 @@ export default function Home() {
         </div>
 
         {tracks.map((head) => (
-          <section key={head.track} className="section">
-            <h2 className="section__title">{head.trackTitle}</h2>
-            {head.trackBlurb ? <p className="muted text-sm m-0">{head.trackBlurb}</p> : null}
-            <ul className="topic-list">
-              {topics.filter((t) => t.track === head.track).map((t) => (
-                <TopicRow key={t.id} topic={t} left={left.get(t.id) ?? 0} />
-              ))}
-            </ul>
+          <section key={head.track} className="track">
+            <div>
+              <h2 className="track__title">{head.trackTitle}</h2>
+              {head.trackBlurb ? <p className="muted m-0">{head.trackBlurb}</p> : null}
+            </div>
+            <table className="topic-table">
+              <thead><tr><th>Topic</th><th>Question</th><th className="topic-table__left">To answer</th></tr></thead>
+              <tbody>
+                {topics.filter((t) => t.track === head.track).map((t) => (
+                  <TopicRow key={t.id} topic={t} left={left.get(t.id) ?? 0} />
+                ))}
+              </tbody>
+            </table>
           </section>
         ))}
       </QueryState>
@@ -65,16 +70,12 @@ export default function Home() {
 function TopicRow({ topic, left }: { topic: Topic; left: number }) {
   const { project } = useBackend();
   return (
-    <li className="topic-list__row">
-      <span className="min-w-0">
-        {left ? (
-          <Link to={askPath(project.slug, { topic: topic.id })} className="font-medium">{topic.title}</Link>
-        ) : (
-          <span className="font-medium">{topic.title}</span>
-        )}
-        <span className="topic-list__question">{topic.question}</span>
-      </span>
-      <span className="topic-list__left tabular">{left ? `${left} left` : 'Done ✓'}</span>
-    </li>
+    <tr>
+      <td className="topic-table__name">
+        {left ? <Link to={askPath(project.slug, { topic: topic.id })}>{topic.title}</Link> : topic.title}
+      </td>
+      <td className="muted">{topic.question}</td>
+      <td className="topic-table__left tabular">{left ? left : 'Done ✓'}</td>
+    </tr>
   );
 }
