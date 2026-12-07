@@ -13,6 +13,7 @@ PORT="${CWB_TEST_PG_PORT:-55437}"
 PYTHON="${PYTHON:-$REPO/.venv/bin/python}"
 
 docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:5432" \
+    --tmpfs /var/lib/postgresql/data \
     -e POSTGRES_USER=cwb -e POSTGRES_PASSWORD=cwb -e POSTGRES_DB=cwb_test \
     postgres:16 >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
