@@ -24,7 +24,8 @@ export function action(over: Partial<Action> = {}): Action {
 export function item(i: number, over: Partial<Item> = {}): Item {
   return {
     sid: `term:T${i}`, kind: 'term', slug: `term-t${i}`, title: `term ${i}`, container: 'enum:E', container_label: 'E',
-    browse: null, description: `Description ${i}`, reasons: [`Reason ${i}`], findings: [`f:${i}`], choices: [],
+    browse: null, description: `Description ${i}`,
+    labels: { name: 'Term', description: 'Definition' }, facts: [], reasons: [`Reason ${i}`], findings: [`f:${i}`], choices: [],
     actions: [action({ evidence: `f:${i}` })], editor: null, group: null, hash: `h${i}`, score: 1, ...over,
   };
 }

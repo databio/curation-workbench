@@ -2,7 +2,7 @@
 // /p/:project behind sign-in with a Backend loaded per project.
 import React, { useEffect, useState } from 'react';
 import { Navigate, Outlet, useParams, type RouteObject } from 'react-router';
-import { BackendContext, type Backend } from './api/backend';
+import { BackendContext, CurationError, type Backend } from './api/backend';
 import { loadHostedBackend } from './api/hosted';
 import { Layout } from './components/Layout';
 import { QueryState } from './components/QueryState';
@@ -35,6 +35,7 @@ function ApprovedOnly({ children }: { children: React.ReactNode }) {
 function ProjectScope() {
   const { project = '' } = useParams();
   const [state, setState] = useState<{ backend: Backend | null; error: unknown }>({ backend: null, error: null });
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setState({ backend: null, error: null });
@@ -44,10 +45,11 @@ function ProjectScope() {
     return () => {
       live = false;
     };
-  }, [project]);
-  if (state.error) return <Layout><NotFound /></Layout>;
+  }, [project, tries]);
+  // Only the server's own "no such project" is not found; anything else can be tried again.
+  if (state.error instanceof CurationError && state.error.status === 404) return <Layout><NotFound /></Layout>;
   return (
-    <QueryState isPending={!state.backend}>
+    <QueryState isPending={!state.backend} error={state.error} onRetry={() => setTries((n) => n + 1)}>
       <BackendContext.Provider value={state.backend}>
         <Layout>
           <Outlet />

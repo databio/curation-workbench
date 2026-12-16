@@ -2,13 +2,14 @@
 
 `review_types.yaml` version 2 (see ONGA's curation/review_types.yaml) declares
 tracks (by subject kind) and, inside each, types (by finding rule), plus the
-project's display `title`, plain-language `reasons` per finding rule and per
+project's display `title`, one-sentence `description` (what the project is, shown on
+the site's home page), plain-language `reasons` per finding rule and per
 `answers_kind` settings (`answers`).
 `derive.review(bundle, status, decisions_next_id)` sorts every queue item into
 them and builds each item's answers (answers.py); `build(wb)` is the
 command-line wrapper over snapshot + derive. review.json (version 2):
 
-  {_generated_by, version: 2, title, schema_fingerprint, decisions_next_id,
+  {_generated_by, version: 2, title, description, schema_fingerprint, decisions_next_id,
    progress: {waiting, percent_settled},
    tracks: [{id, title, blurb, kinds, total,
      types: [{id, title, question, help, answers_kind, count,
@@ -24,7 +25,7 @@ import yaml
 
 GENERATED_BY = "cwb review; do not edit"
 VALID_KEYS = {"id", "title", "question", "help", "rules", "answers_kind", "fallback"}
-TOP_KEYS = {"version", "title", "tracks", "reasons", "answers"}
+TOP_KEYS = {"version", "title", "description", "tracks", "reasons", "answers"}
 REASON_KEYS = {"pattern", "text", "else", "hide", "hide_if"}
 ANSWERS_KINDS = {"signoff", "links", "definitions", "duplicates", "structure", "keep-or-cut", "fields"}
 

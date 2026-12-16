@@ -185,6 +185,7 @@ def review(bundle, status, decisions_next_id=None):
     overall = (status.get("rollups") or {}).get("overall") or {}
     return {"_generated_by": REVIEW_GENERATED_BY, "version": 2,
             "title": data.get("title") or bundle.get("project"),
+            "description": data.get("description"),
             "schema_fingerprint": status["schema_fingerprint"],
             "decisions_next_id": decisions_next_id,
             "progress": {"waiting": len(status["queue"]),

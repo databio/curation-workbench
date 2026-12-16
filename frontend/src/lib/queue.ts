@@ -1,7 +1,7 @@
 // Which questions are left for a person, and in what order. A topic is one
 // review type ("vocabulary/links"); a question is one item in one topic. The
 // order is the review index's queue order (highest priority first).
-import type { Item, Question, ReviewIndex } from '../api/types';
+import type { Question, ReviewIndex, SuggestedBy } from '../api/types';
 
 export interface Topic {
   /** The review type, `"<track>/<type>"`: also the question's `review_type`. */
@@ -15,6 +15,8 @@ export interface Topic {
   trackBlurb: string;
   /** The topic's items, in queue order. */
   sids: string[];
+  /** Who raised each question: the AI matcher, a fixed check, or nothing flagged it. */
+  sources: Record<string, SuggestedBy>;
 }
 
 export function topicsOf(index: ReviewIndex | undefined): Topic[] {
@@ -28,6 +30,7 @@ export function topicsOf(index: ReviewIndex | undefined): Topic[] {
     trackTitle: t.title,
     trackBlurb: t.blurb ?? '',
     sids: ty.sids ?? [],
+    sources: ty.sources ?? {},
   })));
 }
 
@@ -60,25 +63,4 @@ export function toDecide(topics: Topic[], questions: Map<string, Question>): { t
 /** The topics that list this item (an item can sit under several questions). */
 export function topicsFor(topics: Topic[], sid: string): Topic[] {
   return topics.filter((t) => t.sids.includes(sid));
-}
-
-const KIND_WORD: Record<string, string> = {
-  term: 'A term',
-  slot: 'A field',
-  class: 'A record type',
-  enum: 'A list of terms',
-  subset: 'A group of terms',
-  usage: 'A field setting',
-  module: 'A section of the schema',
-};
-
-/** "A term in the FeatureType list." / "A field in track geometry." from the item's kind and container. */
-export function whatItIs(item: Pick<Item, 'kind' | 'container' | 'container_label'>): string {
-  const head = KIND_WORD[item.kind] ?? `A ${item.kind}`;
-  const label = item.container_label?.replace(/_/g, ' ');
-  if (!label) return `${head}.`;
-  const containerKind = item.container?.split(':', 1)[0];
-  if (containerKind === 'enum') return `${head} in the ${label} list.`;
-  if (containerKind === 'class') return `${head} of ${label}.`;
-  return `${head} in ${label}.`;
 }

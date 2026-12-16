@@ -12,4 +12,5 @@ export function askPath(p: string, { topic, sid, decide }: { topic?: string; sid
 }
 
 export const decisionsPath = (p: string) => `${projectPath(p)}/decisions`;
+export const aboutPath = (p: string) => `${projectPath(p)}/about`;
 export const peoplePath = (p: string) => `${projectPath(p)}/people`;

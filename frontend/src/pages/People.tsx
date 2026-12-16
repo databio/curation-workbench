@@ -1,4 +1,5 @@
-// Superadmin: who is on this project's team, and as what. New sign-ups wait
+// Superadmin: what each role can do (hosted/service/roles.py), and who is on
+// this project's team in which role. New sign-ups wait
 // here too; giving one a role approves the account and adds it to the team in
 // one step. "Remove" takes a person off the team (their votes stay, uncounted).
 import { useState } from 'react';
@@ -6,6 +7,7 @@ import { Link, Navigate } from 'react-router';
 import { saveErrorMessage, useBackend } from '../api/backend';
 import type { TeamMember } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Fact, Facts } from '../components/Facts';
 import { QueryState } from '../components/QueryState';
 import { useToast } from '../components/Toast';
 import { useInvalidateResources, useResource } from '../hooks/useResource';
@@ -23,8 +25,8 @@ function RoleMenu({ label, value, onChange, placeholder }: {
   return (
     <select className="form__input" aria-label={label} value={value} onChange={(e) => e.target.value && onChange(e.target.value as Role)}>
       {placeholder ? <option value="">{placeholder}</option> : null}
-      <option value="voter">Voter (answers questions)</option>
-      <option value="curator">Curator (also decides)</option>
+      <option value="voter">Voter</option>
+      <option value="curator">Curator</option>
     </select>
   );
 }
@@ -61,29 +63,44 @@ export default function People() {
     <div className="page">
       <div>
         <h1 className="m-0">People</h1>
-        <p className="page__lede text-sm mt-1">Voters answer questions. Curators also decide.</p>
+        <p className="m-0 mt-1">Everyone on the {project.title} team has a role. The role sets what they can do here.</p>
       </div>
+
+      <Facts>
+        <Fact label="Voter">Answers questions. Each answer counts as a vote.</Fact>
+        <Fact label="Curator">
+          Votes, and also decides. Decisions go into {project.title} through GitHub, and can be undone until then.
+        </Fact>
+        <Fact label="Superadmin">
+          This is you. Lets new people in, gives out roles and adds projects. To vote or decide, a superadmin also
+          needs one of the two roles above.
+        </Fact>
+      </Facts>
 
       {(waiting.data?.users ?? []).length ? (
         <section className="section">
           <h2 className="section__title">New sign-ups</h2>
-          <table className="table">
-            <tbody>
-              {(waiting.data?.users ?? []).map((u) => (
-                <tr key={u.id}>
-                  <td className="font-medium">{u.name}</td>
-                  <td className="muted">{u.email}</td>
-                  <td>
-                    <RoleMenu label={`Role for ${u.name}`} value="" placeholder="Let in as…"
-                      onChange={(r) => void act(async () => {
-                        await admin.approveUser(u.id);
-                        await backend.setMember!(u.id, r);
-                      }, `${u.name} can now sign in.`)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="muted text-sm m-0">They cannot see anything until you give them a role.</p>
+          <div className="overflow-x-auto">
+            <table className="table people-table">
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+              <tbody>
+                {(waiting.data?.users ?? []).map((u) => (
+                  <tr key={u.id}>
+                    <td className="font-medium">{u.name}</td>
+                    <td className="muted">{u.email}</td>
+                    <td>
+                      <RoleMenu label={`Role for ${u.name}`} value="" placeholder="Choose a role…"
+                        onChange={(r) => void act(async () => {
+                          await admin.approveUser(u.id);
+                          await backend.setMember!(u.id, r);
+                        }, `${u.name} can now sign in.`)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 
@@ -92,7 +109,8 @@ export default function People() {
         <QueryState isPending={team.isPending} error={team.error} onRetry={team.refetch}
           isEmpty={members.length === 0} empty="No one is on this team yet.">
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table people-table">
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th aria-label="Remove from team" /></tr></thead>
               <tbody>
                 {members.map((m) => (
                   <tr key={m.user_id}>

@@ -1,10 +1,11 @@
 // hosted.ts against plan 2's routes (hosted/API.md): every method sends
 // exactly the documented method, path, headers and body, and unwraps the
 // documented response key.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CurationError } from '../src/api/backend';
 import {
-  adminCreateProject, adminListProjects, adminSyncProject, canFor, createHostedBackend, type HostedProject, type Me,
+  ANSWER_TIMEOUT_MS, adminCreateProject, adminListProjects, adminSyncProject, canFor, createHostedBackend, createHostedClient,
+  type HostedProject, type Me,
 } from '../src/api/hosted';
 import type { Action, Decision, DecisionDraft } from '../src/api/types';
 import { ACCESS_TOKEN_KEY } from '../src/snapgate';
@@ -175,5 +176,46 @@ describe('admin projects', () => {
       { method: 'POST', path: '/api/v1/admin/projects/p/sync', body: undefined },
       { method: 'GET', path: '/api/v1/admin/projects', body: undefined },
     ]);
+  });
+});
+
+describe('a request that never gets an answer', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Hangs (until aborted) for the first `lost` sends, then answers. */
+  const losing = (lost: number) => {
+    let n = 0;
+    return vi.fn((_path: string, init: RequestInit) => {
+      n += 1;
+      if (n > lost) return Promise.resolve(new Response('{"ok":true}', { status: 200 }));
+      return new Promise<Response>((_res, rej) => {
+        init.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')));
+      });
+    });
+  };
+  const client = (f: ReturnType<typeof losing>) => createHostedClient(f as unknown as typeof fetch);
+
+  it('is sent again, and the second answer is used', async () => {
+    const f = losing(1);
+    const out = client(f).request('GET', '/x');
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS);
+    expect(await out).toEqual({ ok: true });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends in an error after three sends instead of waiting forever', async () => {
+    const f = losing(99);
+    const out = client(f).request('GET', '/x').catch((e) => e);
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 3);
+    expect(await out).toMatchObject({ status: 0, code: 'no_answer' });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('a POST is never sent twice (it could decide a question twice)', async () => {
+    const f = losing(1);
+    void client(f).request('POST', '/x', {}).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS * 5);
+    expect(f).toHaveBeenCalledTimes(1);
   });
 });

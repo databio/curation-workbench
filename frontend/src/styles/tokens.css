@@ -94,6 +94,9 @@
   /* question pages */
   --menu-min-width: 12rem;
   --question-max-width: 46rem;
+  --fact-label-width: 8.5rem;
+  --answer-column-width: 14rem;
+  --fact-label-width-narrow: 5.5rem;
   --clamp-lines: 2;
   --apply-log-height: 24rem;
 

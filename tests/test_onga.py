@@ -88,7 +88,7 @@ def test_review_ui_bodies(scratch):
                  for ty in t["types"] if ty["id"] == "links")
     page = views.review_type_page(rv, "vocabulary", "links")
     assert len(page["items"]) == links["count"] and page["type"]["answers_kind"] == "links"
-    assert any(c["text"].endswith(")") for i in page["items"] for c in i["choices"])
+    assert any(c["id"] for i in page["items"] for c in i["choices"])
     sidx = views.subject_index(bundle, st)
     slot = next(s for s, r in sidx.items() if r["kind"] == "slot" and r["layer"] == 2 and not r["retired"])
     assert any(p["decide_on"] == "owner_class" for p in views.subject_view(bundle, st, records, slot)["prompts"])

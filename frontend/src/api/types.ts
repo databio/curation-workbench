@@ -21,9 +21,15 @@ export interface Action {
 }
 
 export interface Choice {
-  /** A short muted word before the text ("Suggested", "Existing link"). */
+  /** The row's label ("Suggested", "Same as", "Existing link"). */
   lead?: string | null;
+  /** The name of what is offered; empty when the label says it all ("Make this field"). */
   text: string;
+  id?: string | null;
+  href?: string | null;
+  /** A few words about the match ("61% similar", "broader term"). */
+  note?: string | null;
+  /** Its definition. */
   detail: string | null;
   actions: Action[];
 }
@@ -32,6 +38,20 @@ export interface Editor {
   field: 'description' | 'examples';
   value: string;
   placeholder: string;
+}
+
+/** One value in a fact row: a name or id, its page, and a few words about it. */
+export interface Ref {
+  text: string;
+  href: string | null;
+  note: string | null;
+  code: boolean;
+}
+
+/** One label | value row about an item ("Category", "Type", "Linked to"). */
+export interface FactRow {
+  label: string;
+  refs: Ref[];
 }
 
 export interface Item {
@@ -43,6 +63,10 @@ export interface Item {
   container_label: string | null;
   browse: string | null;
   description: string;
+  /** What to call the item and its text: "Term" and "Definition", "Field" and "Description". */
+  labels: { name: string; description: string };
+  /** The rows after the name and the description; only those with data. */
+  facts: FactRow[];
   reasons: string[];
   findings: string[];
   choices: Choice[];
@@ -84,6 +108,8 @@ export interface TrackMeta {
 export interface ReviewIndex {
   version: number;
   title: string;
+  /** One sentence: what the project is (review_types.yaml `description`). */
+  description?: string | null;
   schema_fingerprint: string;
   decisions_next_id: string | null;
   progress: { waiting: number; percent_settled: number };

@@ -1,16 +1,153 @@
 /* The question pages: Home (count, Start, topics), the question card, and the
    curator's decision form. Every value is a token from tokens.css. */
 
-/* --- home --- */
-.home__start {
+/* --- facts: label on the left, value on the right, on every page --- */
+.facts {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding-bottom: var(--space-4);
+  gap: var(--space-2);
+  margin: 0;
 }
 
-.home__count {
-  font-size: var(--font-size-xl);
+.row {
+  display: grid;
+  grid-template-columns: var(--fact-label-width) minmax(0, 1fr);
+  gap: 0 var(--space-4);
+  align-items: baseline;
+}
+
+.row__label {
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-sm);
+}
+
+.row__value {
+  min-width: 0;
+  max-width: var(--question-max-width);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Something to answer: the same row, set off by a line. */
+.row--answer {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid rgb(var(--color-border));
+}
+
+.row--answer > .row__value {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Headed parts of a page stand apart from each other. */
+.page > section.stack {
+  margin-top: var(--space-4);
+}
+
+.lede {
+  max-width: var(--question-max-width);
+  margin: 0;
+}
+
+.prewrap {
+  white-space: pre-line;
+}
+
+/* --- breadcrumb --- */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-sm);
+}
+
+.crumbs > li + li::before {
+  content: "/";
+  padding: 0 var(--space-2);
+  color: rgb(var(--color-muted));
+}
+
+.crumbs > [aria-current] {
+  color: rgb(var(--color-text));
+}
+
+/* --- About: the loop as five boxes; the last line runs back to the first --- */
+.flow {
+  margin: 0;
+}
+
+.flow__steps {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow__step {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid rgb(var(--color-border-strong));
+  border-radius: var(--radius-md);
+  background: rgb(var(--color-surface));
+}
+
+.flow__who {
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-xs);
+}
+
+.flow__step + .flow__step::before {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--space-8) * -1);
+  width: var(--space-8);
+  color: rgb(var(--color-muted));
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.flow__loop {
+  position: relative;
+  margin: 0 10%;
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  border: var(--border-width) solid rgb(var(--color-border-strong));
+  border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  color: rgb(var(--color-muted-strong));
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.flow__loop::before {
+  content: "↑";
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: rgb(var(--color-muted));
+  line-height: 1;
+  transform: translate(-50%, -15%);
+}
+
+/* --- home --- */
+/* People: the same Name and Email widths, so the two tables line up. */
+.people-table th:first-child {
+  width: 25%;
+}
+
+.people-table th:nth-child(2) {
+  width: 35%;
 }
 
 .btn--lg {
@@ -34,7 +171,7 @@
 
 .track__title {
   margin: 0;
-  font-size: var(--font-size-2xl);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -80,8 +217,56 @@
 }
 
 /* --- question page --- */
-.question-page {
-  max-width: var(--question-max-width);
+/* --- suggestions: one numbered line each, answers in the last column --- */
+.suggestions {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+}
+
+.suggestions th {
+  padding: 0 var(--space-4) var(--space-2) 0;
+  border-bottom: var(--border-width) solid rgb(var(--color-border-strong));
+  color: rgb(var(--color-muted));
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  text-align: left;
+}
+
+.suggestions th:nth-child(2) {
+  width: 28%;
+}
+
+.suggestions td {
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  border-bottom: var(--border-width) solid rgb(var(--color-border));
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.suggestions tr:last-child > td {
+  border-bottom: 0;
+}
+
+.suggestions__n {
+  color: rgb(var(--color-muted));
+  font-variant-numeric: tabular-nums;
+}
+
+.suggestions td.suggestions__answers {
+  width: var(--answer-column-width);
+  padding-right: 0;
+}
+
+.suggestions__answers .question__buttons {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.suggestions__answers .btn {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
 }
 
 .question-page__head {
@@ -154,55 +339,19 @@
   overflow-wrap: anywhere;
 }
 
-.question__what {
-  margin: calc(var(--space-2) * -1) 0 0;
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-sm);
-}
-
-.question__desc {
-  margin: 0;
-  white-space: pre-line;
-}
-
-.question__why {
-  margin: 0;
-  color: rgb(var(--color-warning));
-  font-size: var(--font-size-sm);
-}
-
-.question__why-lead {
-  font-weight: var(--font-weight-semibold);
-}
-
 .question__status {
-  margin: 0;
   color: rgb(var(--color-success));
-  font-size: var(--font-size-sm);
 }
 
-.question__choice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid rgb(var(--color-border));
-}
-
-.question__lead {
-  margin-right: var(--space-2);
-  color: rgb(var(--color-muted));
-}
-
-.question__detail {
-  display: -webkit-box;
-  margin-top: var(--space-1);
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--clamp-lines);
-  line-clamp: var(--clamp-lines);
+.question__detail,
+.question__tally {
+  margin: 0;
   color: rgb(var(--color-muted));
   font-size: var(--font-size-sm);
+}
+
+.question__tally {
+  color: rgb(var(--color-muted-strong));
 }
 
 .question__buttons {
@@ -210,11 +359,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.question__row {
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid rgb(var(--color-border));
 }
 
 .question__editor {
@@ -232,48 +376,7 @@
   font-size: var(--font-size-sm);
 }
 
-.question__site {
-  margin-left: auto;
-}
-
 .question__msg {
-  color: rgb(var(--color-muted));
-  font-size: var(--font-size-sm);
-}
-
-/* Curators: the votes so far and the buttons that settle the question. */
-.question__votes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: rgb(var(--color-surface-alt));
-  font-size: var(--font-size-sm);
-}
-
-.question__count {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: rgb(var(--color-gray-100));
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-semibold);
-}
-
-.question__notes {
-  margin: 0;
-  padding-left: var(--space-5);
-}
-
-/* A run of answer buttons that share a lead word ("Accept:"). */
-.btn-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.btn-group__lead {
   color: rgb(var(--color-muted));
   font-size: var(--font-size-sm);
 }
@@ -348,4 +451,97 @@
   color: rgb(var(--color-background));
   font-size: var(--font-size-xs);
   white-space: pre-wrap;
+}
+
+/* --- phones: last, so it wins over the rules above --- */
+@media (max-width: 48em) {
+  .row {
+    grid-template-columns: var(--fact-label-width-narrow) minmax(0, 1fr);
+    gap: 0 var(--space-3);
+  }
+
+  /* Answers get the whole width: label on top. */
+  .row--answer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  /* The question goes under its topic. */
+  .topic-table th:nth-child(2) {
+    display: none;
+  }
+
+  .topic-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .topic-table th:first-child {
+    width: auto;
+  }
+
+  .topic-table td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  /* One suggestion per block: number, name, definition, match, then its answers. */
+  .suggestions thead {
+    display: none;
+  }
+
+  .suggestions,
+  .suggestions tbody,
+  .suggestions td {
+    display: block;
+  }
+
+  .suggestions tr {
+    display: block;
+    padding: var(--space-3) 0;
+    border-top: var(--border-width) solid rgb(var(--color-border));
+  }
+
+  .suggestions td {
+    padding: 0 0 var(--space-1);
+    border: 0;
+  }
+
+  .suggestions td.suggestions__answers {
+    width: auto;
+  }
+
+  .suggestions__answers .question__buttons {
+    flex-flow: row wrap;
+  }
+
+  .suggestions__n:not(:empty)::before {
+    content: "Suggestion ";
+  }
+
+  .flow__steps {
+    flex-direction: column;
+  }
+
+  .flow__step + .flow__step::before {
+    content: "↓";
+    top: calc(var(--space-8) * -1);
+    left: 0;
+    width: 100%;
+    height: var(--space-8);
+    line-height: var(--space-8);
+    transform: none;
+  }
+
+  .flow__loop {
+    margin: 0;
+    padding: var(--space-3) 0 0;
+    border: 0;
+  }
+
+  .flow__loop::before {
+    content: "↺ ";
+    position: static;
+  }
 }

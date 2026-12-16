@@ -47,9 +47,9 @@ def test_toy_items(toy):
     items = {(t["id"], ty["id"]): ty["items"] for t in derive.review(bundle, st, 1)["tracks"]
              for ty in t["types"]}
     red = next(i for i in items["vocabulary", "links"] if i["sid"] == "term:TOY_0001")
-    # No `reasons` in the toy's review_types.yaml: the raw lint message.
-    assert red["reasons"] == ["'red' skos:exactMatch ex:RED has no mapping justification"]
-    assert [(c["lead"], c["text"]) for c in red["choices"]] == [("Existing link", "skos:exactMatch ex:RED")]
+    # The "Existing link" row already says what is unchecked, so no reason repeats it.
+    assert red["reasons"] == []
+    assert [(c["lead"], c["text"], c["note"]) for c in red["choices"]] == [("Existing link", "ex:RED", "exact match")]
     assert [(a["label"], a["verdict"]) for a in red["choices"][0]["actions"]] == \
         [("Confirm", "adopt_mapping"), ("Remove", "reject_mapping")]
     assert red["actions"][0]["label"] == "No match"
@@ -82,11 +82,11 @@ def test_grade_group_and_choice_leads():
                                         "score": 0.61, "definition": "A thing."}}}
     found = [{"id": "map:1", "rule": "mapping-suggestion", "message": "m", "subjects": ["term:A"]}]
     choices, actions, _ = answers.links("term:A", found, {}, answers.Ctx(bundle))
-    assert [(c["lead"], c["text"], c["detail"]) for c in choices] == \
-        [("Suggested", "thing (SO:1)", "SO · 61% similar · A thing.")]
+    assert [(c["lead"], c["text"], c["id"], c["note"], c["detail"]) for c in choices] == \
+        [("Suggested", "thing", "SO:1", "61% similar", "A thing.")]
     acts = choices[0]["actions"]
     assert [(a["label"], a["group"], a["tone"]) for a in acts] == \
-        [("Exact fit", "Accept", "primary"), ("Broader", "Accept", "neutral")]
+        [("Exact fit", "Accept", "neutral"), ("Broader", "Accept", "neutral")]
     assert acts[0]["operation"]["fit"] == "exact"
     assert actions[0]["label"] == "No match" and actions[0]["group"] is None
 

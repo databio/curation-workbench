@@ -61,14 +61,48 @@ function toLogin(): void {
   window.location.href = `/login?returnTo=${returnTo}`;
 }
 
+/**
+ * How long to wait for a response to START before sending the request again.
+ * A request can get lost on the way to the server (seen 2026-12-16: the browser
+ * sent it, nginx never got it); `fetch` alone waits for it forever, so the page
+ * said "Loading..." for good. The server answers in well under a second.
+ */
+export const ANSWER_TIMEOUT_MS = 6_000;
+/** Sends in all, for methods that are safe to repeat. */
+const MAX_SENDS = 3;
+/** How long to wait for a request that must not be repeated (a decision, an undo). */
+const ONCE_TIMEOUT_MS = 30_000;
+/** GET reads; every PUT here sets one row (a vote, a team role), so a repeat changes nothing. */
+const REPEATABLE = new Set(['GET', 'PUT']);
+
 /** A same-origin JSON client with the bearer token and one refresh-and-retry on 401. */
 export function createHostedClient(fetchImpl: FetchImpl = (...a) => fetch(...a)) {
+  /** `fetchImpl`, sent again when no answer starts in time. The timer stops at the headers, so a slow download is never cut off. */
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    const repeat = REPEATABLE.has(init.method ?? 'GET');
+    for (let sends = 1; ; sends += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), repeat ? ANSWER_TIMEOUT_MS : ONCE_TIMEOUT_MS);
+      try {
+        return await fetchImpl(path, { ...init, signal: controller.signal });
+      } catch (e) {
+        if (!controller.signal.aborted) throw e;
+        // It may or may not have been saved, so say so instead of sending it twice.
+        if (!repeat) throw new CurationError(0, ['The site did not answer, so this may not have been saved. Reload the page to check.'], 'no_answer');
+        // Status 0: no answer at all. The page shows this with a Retry button.
+        if (sends >= MAX_SENDS) throw new CurationError(0, ['The site did not answer. Check your connection, then try again.'], 'no_answer');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
   async function once(path: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
     const t = token();
     if (t) headers.set('Authorization', `Bearer ${t}`);
     if (typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-    return fetchImpl(path, { ...init, headers, credentials: 'include' });
+    return send(path, { ...init, headers, credentials: 'include' });
   }
 
   async function request<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {

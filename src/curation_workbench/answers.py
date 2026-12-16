@@ -13,17 +13,23 @@ decision change. Project wording comes from the bundle: `review_types`
 An item (review.json version 2):
 
   {sid, kind, slug, title, container, container_label, browse, description,
+   labels: {name, description}, facts: [{label, refs: [Ref]}],
    reasons: [str], findings: [finding id],
-   choices: [{lead, text, detail, actions}],
+   choices: [{lead, text, id, href, note, detail, actions}],
    actions: [Action], editor: {field, value, placeholder} | null,
    group: str | null, hash, score}
 
+  Ref = {text, href, note, code}
   Action = {label, verdict, operation, rationale, evidence, also, tone, input,
             confirm, group, answer}
 
-A choice's `lead` is a short muted word before its text ("Suggested",
-"Existing link"); an action's `group` is a lead word the UI shows once before
-a run of buttons that share it ("Accept" before the grade buttons).
+The UI shows an item as label | value rows: `labels.name` ("Term") with the
+title, `labels.description` ("Definition") with the description, then each of
+`facts` (its list, category, id, links, ...; only those with data). A choice is
+one more row: `lead` is its label ("Suggested", "Same as"), `text` the name of
+what is offered, `id` its identifier, `href` its page, `note` a few words about
+the match, `detail` its definition. An action's `group` is a lead word for a run
+of buttons ("Accept" for the grade buttons).
 `answer` is the vote answer key: the first 12 hex characters of the SHA-1 of
 the canonical JSON of {verdict, operation, also, evidence} as built. One
 builder per `answers_kind`, ported from the ONGA site's `actionsFor()`.
@@ -101,8 +107,46 @@ def action(label, verdict, rationale, *, operation=None, evidence=None, also=Non
             "group": group, "answer": answer_key(verdict, operation, also, evidence)}
 
 
-def choice(text, actions, *, lead=None, detail=None):
-    return {"lead": lead, "text": text, "detail": detail, "actions": actions}
+def choice(text, actions, *, lead=None, id=None, href=None, note=None, detail=None):
+    return {"lead": lead, "text": text, "id": id, "href": href, "note": note, "detail": detail,
+            "actions": actions}
+
+
+def ref(text, *, href=None, note=None, code=False):
+    return {"text": text, "href": href, "note": note, "code": code}
+
+
+#: How an outside term matches, in plain words: SKOS predicates and fit grades.
+MATCH_WORDS = {
+    "exactMatch": "exact match", "exact": "exact match",
+    "closeMatch": "close match", "approximate": "close match",
+    "broadMatch": "broader term", "broad": "broader term",
+    "narrowMatch": "narrower term", "relatedMatch": "related term",
+}
+
+#: OBO ontologies whose ids resolve at purl.obolibrary.org.
+OBO_PREFIXES = {"SO", "PATO", "UBERON", "CL", "GO", "OBI", "CHEBI", "DOID", "MONDO", "HP",
+                "NCBITaxon"}
+PREFIX_URLS = {"prov": "http://www.w3.org/ns/prov#", "dcat": "http://www.w3.org/ns/dcat#",
+               "schema": "https://schema.org/", "dcterms": "http://purl.org/dc/terms/"}
+
+
+def match_word(predicate, fit=None):
+    key = str(fit or predicate or "").split(":")[-1]
+    return MATCH_WORDS.get(key, key.replace("_", " "))
+
+
+def curie_url(curie, prefixes):
+    """The page of an outside term, or None when its prefix is not known."""
+    if curie.startswith(("http://", "https://")):
+        return curie
+    prefix, _, local = curie.partition(":")
+    for base, p in prefixes.items():
+        if p == prefix:
+            return f"{base}{local}"
+    if prefix in OBO_PREFIXES:
+        return f"http://purl.obolibrary.org/obo/{prefix}_{local}"
+    return f"{PREFIX_URLS[prefix]}{local}" if prefix in PREFIX_URLS else None
 
 
 class Ctx:
@@ -191,6 +235,7 @@ def reasons_for(found, sid, ctx):
 # `unreviewed-mapping` and `mapping-target-is-doc-link` are parsed here (they
 # are cwb's own lint text; see lint.py).
 
+SIMILAR_RE = re.compile(r"similarity (\d*\.?\d+)")
 UNREVIEWED_RE = re.compile(r"' (\S+) (\S+) has no mapping")
 DOC_LINK_RE = re.compile(r"(\w+_mappings) value (\S+) is a documentation page")
 
@@ -216,12 +261,10 @@ def links(sid, found, payload, ctx):
     predicates = cfg.get("predicates") or {}
     grades = cfg.get("grades") or {}
     choices, actions = [], []
-    for f in found:
-        if f["rule"] != "mapping-suggestion":
-            continue
-        s = ctx.suggestions.get(f["id"])
-        if not s:
-            continue
+    suggested = [(f, ctx.suggestions[f["id"]]) for f in found
+                 if f["rule"] == "mapping-suggestion" and ctx.suggestions.get(f["id"])]
+    # The closest match first.
+    for f, s in sorted(suggested, key=lambda x: -float(x[1].get("score") or 0)):
         source, label = str(s.get("source") or ""), s.get("label") or ""
         obj = to_curie(s["object"], ctx.prefixes)
         op = {"predicate": predicates.get(source, predicates.get("*", "skos:relatedMatch")),
@@ -232,33 +275,34 @@ def links(sid, found, payload, ctx):
             accept = [action(o["label"], "adopt_mapping",
                              _fmt(template, {"label": label, "phrase": o.get("phrase", "")}),
                              operation={**op, grade["field"]: o["value"]}, evidence=f["id"],
-                             tone="primary" if i == 0 else "neutral", group=grade.get("group"))
-                      for i, o in enumerate(grade.get("options") or [])]
+                             group=grade.get("group"))
+                      for o in grade.get("options") or []]
         else:
             accept = [action("Accept", "adopt_mapping", f"Accepted suggested link to {obj} ({label}).",
-                             operation=op, evidence=f["id"], tone="primary")]
-        detail = f"{source.upper()} · {float(s.get('score') or 0):.0%} similar"
-        if s.get("definition"):
-            detail += f" · {s['definition']}"
+                             operation=op, evidence=f["id"])]
         # No per-suggestion Reject: a person has one answer per question, so
         # picking another suggestion, or the row's "No match", already says it.
-        choices.append(choice(f"{label} ({obj})", accept, lead="Suggested", detail=detail))
+        choices.append(choice(label or obj, accept, lead="Suggested", id=obj if label else None,
+                              href=curie_url(obj, ctx.prefixes),
+                              note=f"{float(s.get('score') or 0):.0%} similar",
+                              detail=s.get("definition") or None))
     unrev = _first(found, "unreviewed-mapping")
     m = unrev and UNREVIEWED_RE.search(unrev["message"])
     if m:
         op = {"predicate": m[1], "object": m[2]}
-        choices.append(choice(f"{m[1]} {m[2]}", [
+        choices.append(choice(m[2], [
             action("Confirm", "adopt_mapping", f"Checked the existing link to {m[2]}; it is right.",
-                   operation=op, evidence=unrev["id"], tone="primary"),
+                   operation=op, evidence=unrev["id"]),
             action("Remove", "reject_mapping", f"The existing link to {m[2]} is wrong.",
-                   operation=op, evidence=unrev["id"], tone="danger")], lead="Existing link"))
+                   operation=op, evidence=unrev["id"], tone="danger")],
+            lead="Existing link", href=curie_url(m[2], ctx.prefixes), note=match_word(m[1])))
     doc = _first(found, "mapping-target-is-doc-link")
     m = doc and DOC_LINK_RE.search(doc["message"])
     if m:
         choices.append(choice(m[2], [
             action("Remove", "reject_mapping", "The link points at a documentation page, not a term.",
-                   operation={"predicate": m[1], "object": m[2]}, evidence=doc["id"], tone="primary")],
-            lead="Web page, not a term"))
+                   operation={"predicate": m[1], "object": m[2]}, evidence=doc["id"], tone="danger")],
+            lead="Existing link", href=curie_url(m[2], ctx.prefixes), note="a web page, not a term"))
     actions.append(action(
         "No match", "keep",
         ctx.text("No suitable term in outside ontologies; this stays {project}-only."),
@@ -285,20 +329,24 @@ def definitions(sid, found, payload, ctx):
 def duplicates(sid, found, payload, ctx):
     choices, actions = [], []
     me = ctx.name(sid)
-    for f in found:
-        if f["rule"] != "similar-terms":
-            continue
+
+    def similarity(f):
+        m = SIMILAR_RE.search(f["message"])
+        return float(m[1]) if m else 0.0
+    for f in sorted((f for f in found if f["rule"] == "similar-terms"), key=lambda f: -similarity(f)):
         other = next((s for s in f.get("subjects") or [] if s != sid), None)
         if not other or other not in ctx.subjects or ctx.subjects[other].get("retired"):
             continue
         them = ctx.name(other)
-        choices.append(choice(f'"{them}"?', [
+        choices.append(choice(them, [
             action(f'Merge into "{them}"', "merge", f'Same meaning as "{them}".', evidence=f["id"],
                    also=[other], tone="danger", operation={"into": other, "mappings": "move"},
                    confirm=f'Merge "{me}" into "{them}"? "{me}" is removed from the schema when the '
                            'decision is applied.'),
             action("Keep both", "keep", f'Different from "{them}".', evidence=f["id"], also=[other]),
-        ], lead="Same as"))
+        ], lead="Same as", id=ctx.subjects[other].get("term_id"), href=ctx.browse.get(other),
+            note=f"{similarity(f):.0%} similar" if similarity(f) else None,
+            detail=(ctx.subjects[other].get("payload") or {}).get("description") or None))
     compound = _first(found, "residual-compound")
     if compound:
         actions.append(action("Keep as one term", "keep_atomic",
@@ -317,8 +365,7 @@ def duplicates(sid, found, payload, ctx):
 def keep_or_cut(sid, found, payload, ctx):
     f = _first(found, "zero-usage-term") or _first(found, "orphan-facet-value")
     return [], [
-        action("Keep", "keep", "Worth keeping even though nothing uses it yet.", evidence=_id(f),
-               tone="primary"),
+        action("Keep", "keep", "Worth keeping even though nothing uses it yet.", evidence=_id(f)),
         action("Delete", "delete", "Unused and not needed.", evidence=_id(f), tone="danger",
                confirm=f'Delete "{ctx.name(sid)}"? It is removed from the schema when the decision '
                        'is applied.'),
@@ -329,14 +376,14 @@ def fields(sid, found, payload, ctx):
     choices, actions, editor = [], [], None
     req = _first(found, "required-policy")
     if req:
-        choices.append(choice("Make this field", [
+        choices.append(choice("", [
             action("Required", "set_cardinality", "Records are meaningless without it; keep it required.",
                    operation={"required": True}, evidence=req["id"]),
             action("Recommended", "set_cardinality", "Useful but not essential; make it recommended.",
-                   operation={"required": False, "recommended": True}, evidence=req["id"], tone="primary"),
+                   operation={"required": False, "recommended": True}, evidence=req["id"]),
             action("Optional", "set_cardinality", "Make it optional.",
                    operation={"required": False, "recommended": False}, evidence=req["id"]),
-        ]))
+        ], lead="Make this field"))
     ex = _first(found, "slot-no-examples")
     if ex:
         editor = {"field": "examples", "value": "", "placeholder": "One example value per line"}
@@ -352,7 +399,108 @@ BUILDERS = {"signoff": signoff, "links": links, "definitions": definitions,
             "fields": fields}
 
 
+# ---------------------------------------------------------------- facts
+#
+# What the item is, as label | value rows. The name and the description are the
+# item's own `title` and `description`; these are the rows after them.
+
+LABELS = {
+    "term": ("Term", "Definition"), "slot": ("Field", "Description"), "class": ("Class", "Description"),
+    "enum": ("List", "Description"), "subset": ("Category", "Description"),
+    "usage": ("Field setting", "Description"), "module": ("Schema section", "Description"),
+}
+MAPPING_KEYS = ("exact_mappings", "close_mappings", "broad_mappings", "narrow_mappings", "related_mappings")
+
+
+def _subject_refs(sids, ctx):
+    return [ref(ctx.name(sid), href=ctx.browse.get(sid)) for sid in sids]
+
+
+def _linked_to(payload, ctx):
+    """Outside terms the item already points at."""
+    out = []
+    for r in payload.get("sssom") or []:
+        obj = str(r.get("object") or "")
+        if r.get("modifier") == "Not":
+            continue
+        if obj == "sssom:NoTermFound":
+            out.append(ref("No match", note="already checked"))
+            continue
+        note = match_word(r.get("predicate"), r.get("fit"))
+        if r.get("justification") == "semapv:UnspecifiedMatching":
+            note += ", not checked yet"
+        out.append(ref(obj, href=curie_url(obj, ctx.prefixes), note=note))
+    for key in MAPPING_KEYS:
+        out += [ref(str(m), href=curie_url(str(m), ctx.prefixes), note=match_word(key.replace("_mappings", "Match")))
+                for m in payload.get(key) or []]
+    return out
+
+
+def _type_refs(payload, ctx):
+    ranges = [payload["range"]] if payload.get("range") else []
+    options = [r["range"] for r in payload.get("any_of") or [] if r.get("range")]
+    out = []
+    for name in options or ranges:
+        sid = next((f"{k}:{name}" for k in ("class", "enum") if f"{k}:{name}" in ctx.subjects), None)
+        out.append(ref(name, href=ctx.browse.get(sid) if sid else None))
+    if out and payload.get("multivalued"):
+        out[-1]["note"] = "one or more"
+    return out
+
+
+def _example(e):
+    v = e.get("value", e.get("object")) if isinstance(e, dict) else e
+    return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+
+
+def _yes_no(payload):
+    if payload.get("required") or payload.get("identifier"):
+        return "Yes"
+    return "No, but recommended" if payload.get("recommended") else "No"
+
+
+def facts(sid, ctx):
+    """[{label, refs}] in reading order; a row with nothing to show is left out."""
+    s = ctx.subjects[sid]
+    p = s.get("payload") or {}
+    kind = s["kind"]
+    rows = []
+    if kind == "term":
+        rows = [("List", _subject_refs([s["container"]] if s.get("container") else [], ctx)),
+                ("Category", [ref(c) for c in p.get("in_subset") or []]),
+                (f"{ctx.project} ID", [ref(s["term_id"], code=True)] if s.get("term_id") else []),
+                ("Linked to", _linked_to(p, ctx))]
+    elif kind == "slot":
+        used = s.get("used_by") or []
+        rows = [("Class" if len(used) == 1 else "Classes", _subject_refs([f"class:{c}" for c in used], ctx)),
+                ("Type", _type_refs(p, ctx)),
+                ("Required", [ref(_yes_no(p))]),
+                ("Examples", [ref(_example(e), code=True) for e in p.get("examples") or []]),
+                ("Linked to", _linked_to(p, ctx))]
+    elif kind == "class":
+        parents = ([p["is_a"]] if p.get("is_a") else []) + list(p.get("mixins") or [])
+        rows = [("Parent", _subject_refs([f"class:{c}" for c in parents], ctx)),
+                ("Fields", [ref(n) for n in p.get("slots") or []]),
+                ("Linked to", _linked_to(p, ctx))]
+    elif kind == "enum":
+        rows = [("Terms", _subject_refs(s.get("members") or [], ctx)),
+                ("Used by", _subject_refs(s.get("referenced_by") or [], ctx))]
+    elif kind == "subset":
+        rows = [("Terms", _subject_refs(s.get("members") or [], ctx))]
+    elif kind == "usage":
+        cls = s["name"].split("/", 1)[0]
+        rows = [("Class", _subject_refs([f"class:{cls}"], ctx)),
+                ("Changes", [ref(f"{k.replace('_', ' ')}: {_example(v)}") for k, v in p.items()
+                             if k != "description"])]
+    elif kind == "module":
+        rows = [("Contains", _subject_refs(s.get("members") or [], ctx))]
+    return [{"label": label, "refs": refs} for label, refs in rows if refs]
+
+
 # ---------------------------------------------------------------- items
+
+#: Findings a choice row already says in full, so "Why we ask" does not repeat them.
+SAID_BY_ROW = {"similar-terms", "unreviewed-mapping"}
 
 def item(sid, found, type_def, bundle, status, ctx):
     s = ctx.subjects[sid]
@@ -367,12 +515,17 @@ def item(sid, found, type_def, bundle, status, ctx):
     container = s.get("container")
     container_label = ctx.name(container) if container else None
     desc = payload.get("description")
+    name_label, desc_label = LABELS.get(s["kind"], (s["kind"].capitalize(), "Description"))
+    in_rows = {a["evidence"] for c in choices for a in c["actions"]}
+    unsaid = [f for f in found if not (f["rule"] in SAID_BY_ROW and f["id"] in in_rows)]
     return {
         "sid": sid, "kind": s["kind"], "slug": s.get("slug"), "title": ctx.name(sid),
         "container": container, "container_label": container_label,
         "browse": ctx.browse.get(sid),
         "description": desc if desc is not None else "",
-        "reasons": reasons_for(found, sid, ctx),
+        "labels": {"name": name_label, "description": desc_label},
+        "facts": facts(sid, ctx),
+        "reasons": reasons_for(unsaid, sid, ctx),
         "findings": [f["id"] for f in found],
         "choices": choices, "actions": actions, "editor": editor,
         "group": (container_label or f"Other {s['kind']}s") if type_def.get("fallback") else None,
