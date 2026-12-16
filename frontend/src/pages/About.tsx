@@ -1,92 +1,98 @@
-// How it works: a figure of the whole loop, then each step in a few sentences.
+// How curation works: a figure of the process, then each step in a few sentences.
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { useBackend } from '../api/backend';
-import type { SuggestedBy } from '../api/types';
-import { Fact, Facts } from '../components/Facts';
-import { useReview } from '../hooks/useData';
+import { usePending, useReview } from '../hooks/useData';
 import { projectPath } from '../lib/paths';
 import { topicsOf } from '../lib/queue';
 
 export default function About() {
   const { project } = useBackend();
   const review = useReview();
-  // How many open questions each source raised (nothing is shown until they load).
+  const repo = usePending().data?.repository?.url;
+  const site = window.location.host;
+  // Open questions per source (not shown until they load). Items nothing was
+  // found wrong with ('none') are queued by the same automated checks.
   const counts = useMemo(() => {
-    const n: Record<SuggestedBy, number> = { ai: 0, check: 0, none: 0 };
-    for (const t of topicsOf(review.data)) for (const sid of t.sids) n[t.sources[sid] ?? 'none'] += 1;
+    const n = { matching: 0, checks: 0 };
+    for (const t of topicsOf(review.data)) for (const sid of t.sids) n[t.sources[sid] === 'ai' ? 'matching' : 'checks'] += 1;
     return n;
   }, [review.data]);
-  const now = (k: SuggestedBy) => (review.data ? <strong className="tabular">{counts[k]} open now. </strong> : null);
+  const open = (n: number) => (review.data ? ` There are ${n} of these open right now.` : '');
 
   return (
     <div className="page">
       <div className="stack">
-        <h1 className="m-0">How it works</h1>
+        <h1 className="m-0">How {project.title} curation works</h1>
         <p className="lede">
-          {project.title} is kept as files on GitHub. This site finds things in it worth checking, asks people about
-          them, and sends what they decide back to GitHub.
+          We keep {project.title} in a GitHub repository, and you can help us improve it at {site}. The site shows you
+          questions about individual terms and fields, and your answers help us decide what to change.
         </p>
       </div>
 
-      <figure className="flow" aria-label="The curation loop, in five steps">
+      <figure className="flow" aria-label="Steps in the curation process">
         <ol className="flow__steps">
-          <Step title={project.title} who="On GitHub">The terms, definitions and fields.</Step>
-          <Step title="Questions" who="AI and automatic checks">They look for anything worth checking.</Step>
-          <Step title="Votes" who="Voters and curators">Each person answers. Each answer is a vote.</Step>
-          <Step title="Decision" who="A curator">Reads the votes and notes, then decides.</Step>
-          <Step title="Pull request" who="A GitHub Action, daily">Collects the decisions and edits the files.</Step>
+          <Step title={project.title} who="GitHub repository">The current terms and schema</Step>
+          <Step title="Questions" who="Automated, or from people">Each one is about a single term or field</Step>
+          <Step title="Votes" who="Voters and curators">Anyone on the team can answer</Step>
+          <Step title="Decision" who="Curators">A curator reviews the votes and decides</Step>
+          <Step title="Pull request" who="GitHub Action">Runs once a day to update the files</Step>
         </ol>
-        <p className="flow__loop">Once it is merged, {project.title} is updated, and the loop starts again.</p>
+        <p className="flow__loop">After we merge the pull request, the site updates to the new version of {project.title}</p>
       </figure>
 
       <section className="stack">
         <h2 className="m-0">What is a question?</h2>
         <p className="lede">
-          A question points at one thing in {project.title}, such as a term, a definition or a field, and asks
-          something you can answer with a click. Some ask for your judgment: "Is this definition clear and complete?"
-          Others make a suggestion you can accept or turn down, such as a matching term in another ontology.
+          A question asks about one specific thing in {project.title}, like a term or a field. For example, it might
+          ask whether a definition is clear, or whether a term matches one that already exists in another ontology.
+          You answer by clicking a button.
         </p>
       </section>
 
       <section className="stack">
-        <h2 className="m-0">Where do questions come from?</h2>
-        <Facts>
-          <Fact label="AI matcher">
-            {now('ai')}An AI model compares the meaning of each term with other terms and with outside ontologies, and
-            suggests likely matches and duplicates. It can be wrong, which is why people check.
-          </Fact>
-          <Fact label="Automatic checks">
-            {now('check')}Fixed rules look for gaps, such as a very short definition or a field with no example.
-          </Fact>
-          <Fact label="First look">
-            {now('none')}Nothing was flagged, but nobody has checked the item yet.
-          </Fact>
-          <Fact label="People">
-            If you see a different problem, click "Something else is wrong…" on any question. Your note goes to the
-            curators with the votes.
-          </Fact>
-        </Facts>
-      </section>
-
-      <section className="stack">
-        <h2 className="m-0">Who decides?</h2>
+        <h2 className="m-0">Where questions come from</h2>
+        <p className="lede">Most questions are generated automatically, but people can also raise them.</p>
+        <h3 className="m-0">Automated questions</h3>
+        <ul className="lede">
+          <li>
+            <strong>AI matching.</strong> We use an AI model to compare each term to our other terms and to terms in
+            other ontologies. If two terms look similar, we ask you whether they really match, because the model is
+            sometimes wrong.{open(counts.matching)}
+          </li>
+          <li>
+            <strong>Automated checks.</strong> A script looks for problems like a very short definition or a field
+            with no example. It also adds a question for anything that no one has reviewed yet.{open(counts.checks)}
+          </li>
+        </ul>
+        <h3 className="m-0">Questions from people</h3>
         <p className="lede">
-          A curator does, after reading the votes and notes. Votes guide the decision; they never change{' '}
-          {project.title} on their own. You can take back your answer until a curator decides.
+          If you notice a problem while you're answering, you can click "Something else is wrong…" and write a note. A
+          curator will read it along with the votes. You can also open an issue or a pull request{' '}
+          {repo ? <a href={repo} target="_blank" rel="noreferrer">on GitHub</a> : 'on GitHub'}. For now, we review
+          those on GitHub, and they don't show up here as questions.
         </p>
       </section>
 
       <section className="stack">
-        <h2 className="m-0">How does a decision get into {project.title}?</h2>
+        <h2 className="m-0">Voting and deciding</h2>
         <p className="lede">
-          Each decision is saved in this site's database. Once a day, a GitHub Action picks up the new ones, edits the
-          files, runs the project's checks and opens a pull request. When someone merges it, {project.title} is
-          updated, and this site loads the new version a few minutes later.
+          If you're on the team, your answer counts as a vote. You can skip a question if you're not sure, and you can
+          take back your answer any time before a curator decides. The curator reads the votes and notes and then makes
+          the final decision, which doesn't have to follow the majority.
         </p>
       </section>
 
-      <p className="m-0"><Link to={projectPath(project.slug)} className="btn btn--primary">See the questions</Link></p>
+      <section className="stack">
+        <h2 className="m-0">Updating {project.title} on GitHub</h2>
+        <p className="lede">
+          Decisions are stored in a database at {site}. Once a day, a GitHub Action checks for new decisions, makes
+          the changes in the {project.title} repository, and opens a pull request. After we merge it, the new version
+          shows up here within a few minutes.
+        </p>
+      </section>
+
+      <p className="m-0"><Link to={projectPath(project.slug)} className="btn btn--primary">Go to the questions</Link></p>
     </div>
   );
 }

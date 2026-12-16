@@ -63,24 +63,25 @@ export default function People() {
     <div className="page">
       <div>
         <h1 className="m-0">People</h1>
-        <p className="m-0 mt-1">Everyone on the {project.title} team has a role. The role sets what they can do here.</p>
+        <p className="m-0 mt-1">Each person on the {project.title} team has a role, which controls what they can do at {window.location.host}.</p>
       </div>
 
       <Facts>
-        <Fact label="Voter">Answers questions. Each answer counts as a vote.</Fact>
+        <Fact label="Voter">Voters answer questions, and each answer counts as a vote.</Fact>
         <Fact label="Curator">
-          Votes, and also decides. Decisions go into {project.title} through GitHub, and can be undone until then.
+          Curators can vote, and they also make the final decision on each question. They can undo a decision until it
+          gets merged into {project.title} on GitHub.
         </Fact>
         <Fact label="Superadmin">
-          This is you. Lets new people in, gives out roles and adds projects. To vote or decide, a superadmin also
-          needs one of the two roles above.
+          Superadmins approve new accounts, assign roles and add projects. A superadmin who also wants to vote needs one
+          of the other two roles.
         </Fact>
       </Facts>
 
       {(waiting.data?.users ?? []).length ? (
         <section className="section">
           <h2 className="section__title">New sign-ups</h2>
-          <p className="muted text-sm m-0">They cannot see anything until you give them a role.</p>
+          <p className="muted text-sm m-0">These people have signed up, but they can't see anything until you give them a role.</p>
           <div className="overflow-x-auto">
             <table className="table people-table">
               <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>

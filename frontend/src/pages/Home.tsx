@@ -38,15 +38,15 @@ export default function Home() {
       <QueryState isPending={loading} error={review.error ?? questions.error}
         onRetry={() => { void review.refetch(); void questions.refetch(); }}>
         <div className="stack">
-          <h1 className="m-0">Help review {project.title}</h1>
+          <h1 className="m-0">Help us review {project.title}</h1>
           <p className="lede">
             {review.data?.description ? `${review.data.description} ` : ''}
-            People improve it here by answering questions.
+            You can help us improve it by answering questions about individual terms and fields, like whether a
+            definition is clear or whether two terms mean the same thing.
           </p>
           <p className="lede">
-            A question points at one term or field and asks something specific, such as "Is this definition clear?"
-            An AI matcher and automatic checks raise the questions. People answer them.{' '}
-            <Link to={aboutPath(project.slug)} className="nowrap">How it works</Link>
+            Most of the questions are generated automatically, and then people review them. You can read more about{' '}
+            <Link to={aboutPath(project.slug)}>how curation works</Link>.
           </p>
           <Facts>
             {onTeam ? (
@@ -60,8 +60,11 @@ export default function Home() {
 
         {onTeam && (first || toSettle) ? (
           <section className="stack">
-            <h2 className="m-0">Start with the next question</h2>
-            <p className="lede">This goes through every topic below in order, with the most important questions first.</p>
+            <h2 className="m-0">Answer the next question</h2>
+            <p className="lede">
+              If you just want to get started, this takes you through all of the topics below in order. Each topic
+              starts with its highest-priority questions.
+            </p>
             <div className="toolbar">
               {first ? (
                 <Link to={askPath(project.slug, { topic: first.id })} className="btn btn--primary btn--lg">Start answering</Link>
@@ -76,8 +79,8 @@ export default function Home() {
         ) : null}
 
         <section className="stack">
-          <h2 className="m-0">Or choose a topic</h2>
-          <p className="lede">Each topic asks one kind of question. Click a topic to answer only that kind.</p>
+          <h2 className="m-0">Choose a topic</h2>
+          <p className="lede">If you'd rather work on one type of question, you can pick a topic here.</p>
         {tracks.map((head) => (
           <section key={head.track} className="track">
             <div>
@@ -106,15 +109,15 @@ function MyRole() {
   const people = <Link to={peoplePath(project.slug)}>People page</Link>;
   if (!can.vote && !can.decide) {
     return can.adminTeam
-      ? <><strong>Superadmin.</strong> You manage the team. To vote or decide, give yourself a role on the {people}.</>
-      : <><strong>None yet.</strong> You can look around, but only team members can answer.</>;
+      ? <><strong>Superadmin.</strong> You can add people and change roles. If you also want to vote, give yourself a role on the {people}.</>
+      : <><strong>None.</strong> You're not on the team yet, so you can look around but you can't answer questions.</>;
   }
   return (
     <>
       {can.decide
-        ? <><strong>Curator.</strong> You can vote, and you can also decide.</>
-        : <><strong>Voter.</strong> You answer questions. Curators decide.</>}
-      {can.adminTeam ? <> You are also a superadmin: you choose the team on the {people}.</> : null}
+        ? <><strong>Curator.</strong> You can vote on questions and make the final decisions.</>
+        : <><strong>Voter.</strong> You can vote on questions, and then a curator makes the final decision.</>}
+      {can.adminTeam ? <> You're also a superadmin, so you can add people and change roles on the {people}.</> : null}
     </>
   );
 }

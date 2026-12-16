@@ -347,7 +347,7 @@ function Suggestions({ choices, button, tally, or, orTally }: {
         {or ? (
           <tr>
             <td className="suggestions__n" />
-            <td className="muted" colSpan={details ? 3 : 2}>Or, if none of these is right</td>
+            <td className="muted" colSpan={details ? 3 : 2}>None of these</td>
             <td className="suggestions__answers">{orTally}<div className="question__buttons">{or}</div></td>
           </tr>
         ) : null}

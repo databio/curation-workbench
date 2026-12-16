@@ -50,6 +50,13 @@
   margin: 0;
 }
 
+ul.lede {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+}
+
 .prewrap {
   white-space: pre-line;
 }
@@ -76,14 +83,14 @@
   color: rgb(var(--color-text));
 }
 
-/* --- About: the loop as five boxes; the last line runs back to the first --- */
+/* --- About: the process as five boxes; the last line runs back to the first --- */
 .flow {
   margin: 0;
 }
 
 .flow__steps {
   display: flex;
-  gap: var(--space-8);
+  gap: var(--space-10);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -97,7 +104,7 @@
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-3);
-  border: var(--border-width) solid rgb(var(--color-border-strong));
+  border: var(--arrow-line) solid rgb(var(--color-border-strong));
   border-radius: var(--radius-md);
   background: rgb(var(--color-surface));
 }
@@ -107,22 +114,35 @@
   font-size: var(--font-size-xs);
 }
 
-.flow__step + .flow__step::before {
-  content: "→";
+/* An arrow is a thick line (::before) and a solid triangle (::after). */
+.flow__step + .flow__step::before,
+.flow__step + .flow__step::after {
+  content: "";
   position: absolute;
   top: 50%;
-  left: calc(var(--space-8) * -1);
-  width: var(--space-8);
-  color: rgb(var(--color-muted));
-  text-align: center;
   transform: translateY(-50%);
 }
 
+.flow__step + .flow__step::before {
+  right: calc(100% + var(--arrow-head));
+  width: calc(var(--space-10) - var(--arrow-head) - var(--space-1));
+  height: var(--arrow-line);
+  background: rgb(var(--color-muted-strong));
+}
+
+.flow__step + .flow__step::after {
+  right: calc(100% + var(--arrow-line));
+  border: calc(var(--arrow-head) * 0.6) solid transparent;
+  border-right-width: 0;
+  border-left: var(--arrow-head) solid rgb(var(--color-muted-strong));
+}
+
+/* From under the middle of the last box to under the middle of the first. */
 .flow__loop {
   position: relative;
-  margin: 0 10%;
-  padding: var(--space-4) var(--space-3) var(--space-2);
-  border: var(--border-width) solid rgb(var(--color-border-strong));
+  margin: var(--space-1) calc((100% - 4 * var(--space-10)) / 10) 0;
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  border: var(--arrow-line) solid rgb(var(--color-muted-strong));
   border-top: 0;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
   color: rgb(var(--color-muted-strong));
@@ -131,13 +151,14 @@
 }
 
 .flow__loop::before {
-  content: "↑";
+  content: "";
   position: absolute;
   top: 0;
-  left: 0;
-  color: rgb(var(--color-muted));
-  line-height: 1;
-  transform: translate(-50%, -15%);
+  left: calc(var(--arrow-line) / -2);
+  border: calc(var(--arrow-head) * 0.6) solid transparent;
+  border-top-width: 0;
+  border-bottom: var(--arrow-head) solid rgb(var(--color-muted-strong));
+  transform: translateX(-50%);
 }
 
 /* --- home --- */
@@ -524,14 +545,25 @@
     flex-direction: column;
   }
 
+  .flow__step + .flow__step::before,
+  .flow__step + .flow__step::after {
+    top: auto;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
   .flow__step + .flow__step::before {
-    content: "↓";
-    top: calc(var(--space-8) * -1);
-    left: 0;
-    width: 100%;
-    height: var(--space-8);
-    line-height: var(--space-8);
-    transform: none;
+    bottom: calc(100% + var(--arrow-head));
+    width: var(--arrow-line);
+    height: calc(var(--space-10) - var(--arrow-head) - var(--space-1));
+  }
+
+  .flow__step + .flow__step::after {
+    bottom: calc(100% + var(--arrow-line));
+    border: calc(var(--arrow-head) * 0.6) solid transparent;
+    border-top: var(--arrow-head) solid rgb(var(--color-muted-strong));
+    border-bottom-width: 0;
   }
 
   .flow__loop {
@@ -541,7 +573,6 @@
   }
 
   .flow__loop::before {
-    content: "↺ ";
-    position: static;
+    display: none;
   }
 }
