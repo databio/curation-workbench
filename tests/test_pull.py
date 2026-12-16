@@ -75,8 +75,9 @@ def hosted(wb, n, sid, verdict, op=None, **kw):
 
 def run_pull(wb, site, tmp_path, monkeypatch, key=KEY):
     monkeypatch.setenv(pull.KEY_ENV, key)
-    summary = tmp_path / "summary.md"
-    code = cli.main(["-c", str(wb.cfg.path), "pull", "--url", site["url"], "--summary", str(summary)])
+    summary, title = tmp_path / "summary.md", tmp_path / "title.txt"
+    code = cli.main(["-c", str(wb.cfg.path), "pull", "--url", site["url"], "--title", str(title),
+                     "--summary", str(summary)])
     return code, summary.read_text() if summary.exists() else None
 
 
@@ -94,13 +95,56 @@ def test_pull_applies_and_is_idempotent(toy, site, tmp_path, monkeypatch, capsys
         "H-0001": ("DEC-0001", "applied"), "H-0002": ("DEC-0002", "applied"),
         "H-0003": ("DEC-0003", "pending")}              # defer: recorded, not applied
     assert "The color of the sky." in (toy.cfg.schema_dir / "things.yaml").read_text()
-    assert "| H-0001 | DEC-0001 |" in md and "Cura Tor |" in md and "c@example.org" not in md
-    assert "Recorded only (1)" in md and "H-0004: the item changed" in md
+    row = next(line for line in md.splitlines() if "DEC-0001" in line)
+    assert "term:TOY_0002" in row and "The color of the sky." in row
+    assert "Cura Tor" in row and "c@example.org" not in md
+    assert "DEC-0003" in md and "H-0004: the item changed" in md
+    title = (tmp_path / "title.txt").read_text()
+    assert title.startswith("Curation: 3 decisions") and title.count("\n") == 1
     assert site["calls"][0] == ("/api/v1/projects/toy/decisions/export", f"Bearer {KEY}")
     before = toy.cfg.decisions.read_text()
     code, md = run_pull(toy, site, tmp_path, monkeypatch)
     assert code == 0 and toy.cfg.decisions.read_text() == before
     assert "already in decisions.yaml" in capsys.readouterr().out and "Nothing new to apply." in md
+
+
+def pulled(*recs, names=None, recorded=()):
+    """A `Pulled` from (subject, verdict, rationale) tuples, no checkout needed."""
+    def rows(xs):
+        return [({"id": f"H-{i:04d}", "subject": s, "verdict": v, "operation": None, "rationale": why,
+                  "decided_by": "Cura Tor <c@example.org>"}, f"DEC-{i:04d}") for i, (s, v, why) in enumerate(xs, 1)]
+    return pull.Pulled(applied=rows(recs), recorded=rows(recorded), names=names or {})
+
+
+@pytest.mark.parametrize("name", [
+    "peaks", "x" * 300, "a very long name " * 20, "", None, "two\nlines\r\n::error::no", "5' UTR \"quoted\" $(id) `id`",
+    "\u202eevil\x00\x1b[31m", "\ud800", "\U0001f9ec" * 80, "fixes #12 and @someone", "--body-file=/etc/passwd"])
+def test_title_is_one_short_safe_line(name):
+    """It becomes a commit subject and a pull request title, whatever people typed."""
+    for p in (pulled(("term:T1", "adopt_mapping", "r"), names={"term:T1": name}),
+              pulled(recorded=[("term:T1", "defer", "r")], names={"term:T1": name})):
+        t = pull.title(p)
+        assert t.startswith("Curation: ") and len(t) <= pull.TITLE_MAX and t.isprintable() is ("\u200b" not in t)
+        assert len(t.splitlines()) == 1 and "#12" not in t and "@someone" not in t
+        t.encode("utf-8")
+
+
+def test_title_counts_many_kinds_within_the_limit():
+    kinds = ["keep", "adopt_mapping", "rename_slot", "delete", "merge", "reject_mapping", "set_layer", "add_term"]
+    for size in (2, 5, 8, 800, 8000):
+        t = pull.title(pulled(*[("term:T1", kinds[i % len(kinds)], "r") for i in range(size)]))
+        assert t.startswith(f"Curation: {size} decisions") and len(t) <= pull.TITLE_MAX
+    assert pull.title(pulled())                             # nothing applied: still a usable line
+
+
+def test_body_fits_github_and_typed_text_stays_text():
+    """GitHub refuses a body over 65536 characters, and acts on "fixes #3"."""
+    why = "fixes #3 for @someone | <img src=x> " + "word " * 200
+    md = pull.summary(pulled(*[("term:T1", "keep", why)] * 2000), url="https://x.org", slug="toy")
+    assert len(md) < 65536 and "more." in md
+    row = next(line for line in md.splitlines() if "DEC-0001" in line)
+    assert "#3" not in row and "@someone" not in row and "<img" not in row
+    assert row.replace("\\|", "").count("|") == 6           # typed "|" does not add a column
 
 
 def test_refused_decision_is_left_out(toy, site, tmp_path, monkeypatch):

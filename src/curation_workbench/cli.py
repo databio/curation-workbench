@@ -10,8 +10,8 @@
                                                  workbench.yaml's `snapshot:` path, F or stdout)
     cwb derive --snapshot F --decisions D [--out DIR]   status.json + review.json from a bundle
     cwb -c workbench.yaml apply [--dry-run] [--ids DEC-0001 ...]   apply records already in decisions.yaml
-    cwb -c workbench.yaml pull [PROJECT] [--url URL] [--summary F]  fetch approved decisions from
-                                                 the hosted site and apply them here (CURATE_API_KEY)
+    cwb -c workbench.yaml pull [PROJECT] [--url URL] [--title F] [--summary F]   fetch approved
+                                                 decisions from the hosted site and apply them here (CURATE_API_KEY)
 
     cwb db migrate                               apply pending database migrations
     cwb db status                                pending / unknown migrations, missing schema
@@ -194,7 +194,8 @@ def cmd_apply(wb, args):
 
 def cmd_pull(wb, args):
     from . import pull
-    return pull.main(wb, project=args.project, url=args.url, summary_path=args.summary)
+    return pull.main(wb, project=args.project, url=args.url, summary_path=args.summary,
+                     title_path=args.title)
 
 
 # ---------------------------------------------------------------- cwb db
@@ -316,6 +317,8 @@ def main(argv=None):
     p = sub.add_parser("pull", help="fetch approved decisions from the hosted site and apply them here")
     p.add_argument("project", nargs="?", help="hosted project slug (default: workbench.yaml's project)")
     p.add_argument("--url", help="hosted site (default: $CWB_URL or https://curate.databio.org)")
+    p.add_argument("--title", metavar="PATH",
+                   help="also write one line saying what was decided (the PR title and commit subject)")
     p.add_argument("--summary", metavar="PATH", help="also write a Markdown summary (the PR body)")
     p.set_defaults(fn=cmd_pull)
     p = sub.add_parser("snapshot", help="write the commit-phase bundle as JSON")

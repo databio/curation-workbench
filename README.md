@@ -40,7 +40,7 @@ cwb -c workbench.yaml review [--check]     # review.json: queue sorted into revi
 cwb -c workbench.yaml regen [--check]      # all of the above, in order, plus the snapshot file
 cwb -c workbench.yaml snapshot [--out F] [--check]  # the commit-phase bundle (see below)
 cwb derive --snapshot F --decisions D [--out DIR]  # status.json + review.json from a bundle
-cwb -c workbench.yaml pull [PROJECT] [--url URL] [--summary F]  # approved decisions from the site, applied here
+cwb -c workbench.yaml pull [PROJECT] [--url URL] [--title F] [--summary F]  # approved decisions from the site, applied here
 cwb -c workbench.yaml apply [--dry-run] [--ids DEC-0001 ...] [--emit pending.json]  # records already in decisions.yaml
 ```
 
@@ -126,6 +126,11 @@ http public URL, an `OIDC_REDIRECT_URI` outside `CWB_PUBLIC_URL`, a
    by hand or daily) runs `cwb pull <project>` with a read-only API key from
    the repo secret `CURATE_API_KEY`, then opens or updates one pull request
    (branch `curate/approved-decisions`) with GitHub's own `GITHUB_TOKEN`.
+   `--title F` writes one line of at most 50 characters saying what was decided
+   (`Curation: keep "peaks"`, `Curation: 12 decisions (5 keep, 4 link, 3 rename)`),
+   used as the commit subject and the pull request's title; `--summary F` writes
+   its body. Both hold text people typed, so pass them on as files, never
+   through `${{ }}` in a `run:` block.
 3. `cwb pull` fetches `GET /api/v1/projects/<slug>/decisions/export`, skips
    decisions the checkout already has, appends the rest to
    `curation/decisions.yaml` renumbered to `DEC-` ids (each keeps
@@ -312,7 +317,7 @@ withdraws it and reopens its question) and the ones already in the schema.
 There is no page for browsing the schema: that is the project's own site.
 
 The browser has no answer logic and names no project: `cwb review` builds
-every item (title, plain-language reasons, choices, ready-made answers) in
+every item (title, labeled facts, plain-language reasons, choices, ready-made answers) in
 `answers.py` from the snapshot bundle, and the API's read routes return
 bodies built by `views.py`. Only `frontend/src/api/hosted.ts` knows the routes.
 
@@ -321,6 +326,7 @@ bodies built by `views.py`. Only `frontend/src/api/hosted.ts` knows the routes.
 ```yaml
 version: 2                 # required; version 1 files are refused
 title: MyProject           # display name; `{project}` in default answer rationales
+description: MyProject is ...   # optional: one sentence, what the project is (home page)
                            # (each type: id, title, question, help (one short line), rules,
                            #  answers_kind, fallback)
 reasons:                   # finding rule -> plain words on review rows
